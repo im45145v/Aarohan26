@@ -38,6 +38,10 @@ const serwist = new Serwist({
 serwist.setDefaultHandler(new NetworkOnly());
 serwist.setCatchHandler(async ({ request }) => {
   if (request.destination === "document") {
+    const url = new URL(request.url);
+    if (url.pathname === "/staff/scan") {
+      return Response.redirect(new URL("/offline/scan", request.url).href, 302);
+    }
     // Redirect (not rewrite) so the Next.js router hydrates the /offline route, not a 404.
     return Response.redirect(new URL("/offline", request.url).href, 302);
   }
@@ -45,3 +49,39 @@ serwist.setCatchHandler(async ({ request }) => {
 });
 
 serwist.addEventListeners();
+
+self.addEventListener("push", (event) => {
+  const payload = (() => {
+    try {
+      return event.data?.json() as { title?: string; body?: string; link?: string } | undefined;
+    } catch {
+      return undefined;
+    }
+  })();
+  event.waitUntil(
+    self.registration.showNotification(payload?.title || "Aarohan26 update", {
+      body: payload?.body || "There is a new event update.",
+      data: { link: payload?.link || "/inbox" },
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const candidate = event.notification.data?.link;
+  const url = typeof candidate === "string" && candidate.startsWith("/")
+    ? new URL(candidate, self.location.origin)
+    : new URL("/inbox", self.location.origin);
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (clients) => {
+      const existing = clients.find((client) => new URL(client.url).origin === self.location.origin);
+      if (existing) {
+        await existing.navigate(url.href);
+        return existing.focus();
+      }
+      return self.clients.openWindow(url.href);
+    }),
+  );
+});

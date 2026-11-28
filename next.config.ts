@@ -1,8 +1,8 @@
 import withSerwistInit from "@serwist/next";
 import type { NextConfig } from "next";
 
-// Public shell routes and the offline fallback. /me is private and must not be precached.
-const SHELL_ROUTES = ["/", "/scores", "/map", "/offline"];
+// These routes are static shells only; personalized tickets and scanner grants load from IndexedDB.
+const SHELL_ROUTES = ["/scores", "/map", "/offline", "/offline/scan", "/me/tickets"];
 const CHROME_ASSETS = [
   "/manifest.webmanifest",
   "/icons/icon-192.png",
@@ -35,6 +35,36 @@ const withSerwist = withSerwistInit({
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  async headers() {
+    const csp = [
+      "default-src 'self'",
+      "base-uri 'self'",
+      "object-src 'none'",
+      "frame-ancestors 'none'",
+      "frame-src 'self' https://checkout.razorpay.com https://api.razorpay.com",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob: https://*.amazonaws.com",
+      "connect-src 'self' https://*.ably.io wss://*.ably.io https://checkout.razorpay.com https://api.razorpay.com https://*.amazonaws.com",
+      "font-src 'self'",
+      "worker-src 'self' blob:",
+    ].join("; ");
+    return [
+      {
+        source: "/(.*)",
+        headers: [
+          { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(self), geolocation=(), microphone=(), payment=(self)" },
+          { key: "X-Frame-Options", value: "DENY" },
+          ...(process.env.NODE_ENV === "production"
+            ? [{ key: "Content-Security-Policy", value: csp }]
+            : [{ key: "Content-Security-Policy-Report-Only", value: csp }]),
+        ],
+      },
+    ];
+  },
 };
 
 export default withSerwist(nextConfig);

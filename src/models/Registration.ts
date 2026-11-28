@@ -7,6 +7,7 @@ const schema = new Schema(
     collegeId: { type: Schema.Types.ObjectId, ref: "College", required: true },
     teamId: { type: Schema.Types.ObjectId, ref: "Team" },
     orderId: { type: Schema.Types.ObjectId, ref: "Order" },
+    paidAt: Date,
     status: {
       type: String,
       enum: [
@@ -21,6 +22,7 @@ const schema = new Schema(
     },
     answers: Schema.Types.Mixed,
     qrToken: { type: String, select: false },
+    revokedQrHash: { type: String, select: false },
     shortCode: String,
     source: { type: String, enum: ["self", "comp"], default: "self" },
     checkedInAt: Date,
@@ -35,6 +37,10 @@ schema.index(
 schema.index(
   { shortCode: 1 },
   { unique: true, partialFilterExpression: { shortCode: { $type: "string" } } },
+);
+schema.index(
+  { revokedQrHash: 1 },
+  { partialFilterExpression: { revokedQrHash: { $type: "string" } } },
 );
 schema.index({ eventId: 1, status: 1 });
 schema.index({ collegeId: 1, status: 1 });

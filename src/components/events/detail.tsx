@@ -62,6 +62,9 @@ export function EventDetail({
       </section>
       <section className="mt-6">
         <h3 className="font-bold">Details</h3>
+        {event.description && (
+          <p className="text-muted mt-2 text-sm whitespace-pre-wrap">{event.description}</p>
+        )}
         <p className="text-muted mt-2 text-sm">
           Category: {event.category}.{" "}
           {event.participation === "team"

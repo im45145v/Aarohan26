@@ -21,6 +21,9 @@ const schema = new Schema(
     ],
     lockedAt: Date,
     sharePaise: { type: Number, min: 0 },
+    paymentDeadlineMissedAt: Date,
+    unpaidMemberIds: [{ type: Schema.Types.ObjectId, ref: "User" }],
+    paymentRevision: { type: Number, default: 0 },
     collegeApproval: {
       status: {
         type: String,
@@ -31,7 +34,7 @@ const schema = new Schema(
       at: Date,
       note: String,
     },
-    status: { type: String, enum: ["draft", "submitted", "cancelled"], default: "draft" },
+    status: { type: String, enum: ["draft", "submitted", "confirmed", "cancelled"], default: "draft" },
   },
   { timestamps: true },
 );

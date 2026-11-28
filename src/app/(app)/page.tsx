@@ -7,6 +7,7 @@ import { currentUser } from "@/server/current-user";
 import { getMyRegistrations } from "@/server/my-registrations";
 import { listEvents } from "@/server/events";
 import { liveAndNext } from "@/lib/schedule";
+import { listNotifications } from "@/server/messaging";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { CalendarClock, MapPin } from "lucide-react";
@@ -29,6 +30,7 @@ export default async function HomePage({
   const events = await listEvents({}, now.toISOString());
   const user = await currentUser();
   const mine = user ? await getMyRegistrations(user.id) : { registrations: [], invitations: [] };
+  const inbox = user ? await listNotifications(user.id) : [];
   const live = liveAndNext(events, now);
   const mineEvents = mine.registrations
     .filter((registration) => registration.status !== "cancelled")
@@ -45,6 +47,14 @@ export default async function HomePage({
         allowMockNow={env.ALLOW_MOCK_NOW}
       />
       <InstallNudge />
+      {inbox[0] && (
+        <Link href="/inbox" className="rounded-card bg-surface border-hairline block border p-4">
+          <p className="text-accent text-xs font-bold uppercase">Latest · {inbox[0].kind}</p>
+          <h2 className="mt-1 font-bold">{inbox[0].title}</h2>
+          <p className="text-muted mt-1 line-clamp-2 text-sm">{inbox[0].body}</p>
+          <span className="text-accent mt-2 inline-flex min-h-11 items-center text-sm font-bold">Open inbox →</span>
+        </Link>
+      )}
       {phase === "pre" && (
         <section className="rounded-card bg-surface space-y-3 border p-4">
           <h2 className="font-bold">Your registration status</h2>
@@ -82,9 +92,14 @@ export default async function HomePage({
             <p className="text-muted text-sm">No live events right now.</p>
           )}
           {mineEvents.length > 0 && (
-            <Button asChild variant="secondary" size="sm">
-              <Link href="/me">My events</Link>
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button asChild variant="secondary" size="sm">
+                <Link href="/me">My events</Link>
+              </Button>
+              <Button asChild size="sm">
+                <Link href="/me/tickets">My tickets</Link>
+              </Button>
+            </div>
           )}
         </section>
       )}

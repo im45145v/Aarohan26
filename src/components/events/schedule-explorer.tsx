@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import type { CatalogEvent, CatalogSport, CatalogVenue } from "@/server/events";
 import { offlineDb, type LocalStar } from "@/lib/offline-db";
 import { liveAndNext } from "@/lib/schedule";
+import { getNow } from "@/lib/clock";
 import { formatEventTime, nextDate, startOfZonedDay } from "@/lib/time";
 import { Button } from "@/components/ui/button";
 import { EventTile } from "./catalog";
@@ -22,13 +23,15 @@ type Bundle = {
 const viewValues = ["list", "timeline", "sport", "venue", "live"] as const;
 type View = (typeof viewValues)[number];
 
-export function ScheduleExplorer({ initial, initialView }: { initial: Bundle; initialView: View }) {
+export function ScheduleExplorer({ initial, initialView, initialDay, allowMockNow }: { initial: Bundle; initialView: View; initialDay: string; allowMockNow: boolean }) {
   const router = useRouter();
   const params = useSearchParams();
   const [bundle, setBundle] = useState(initial);
   const [stars, setStars] = useState<LocalStar[]>([]);
   const [freshAt, setFreshAt] = useState<number | null>(null);
   const [mineIds, setMineIds] = useState<string[]>([]);
+  const [showCompleted, setShowCompleted] = useState(false);
+  const [timelineZoom, setTimelineZoom] = useState<1 | 2>(1);
   const view = viewValues.includes(params.get("view") as View)
     ? (params.get("view") as View)
     : initialView;
@@ -163,10 +166,20 @@ export function ScheduleExplorer({ initial, initialView }: { initial: Bundle; in
   const venues = bundle.venues;
   const sportParam = params.get("sport");
   const venueParam = params.get("venue");
-  const dayParam = params.get("day");
+  const dayParam = params.get("day") || initialDay;
+  const categoryParam = params.get("category");
+  const participationParam = params.get("participation");
+  const priceParam = params.get("price");
+  const openOnly = params.get("open") === "1";
   const mine = params.get("mine") === "1";
   const following = params.get("following") === "1";
   const search = (params.get("q") || "").trim().toLowerCase();
+  const searchParamsText = params.toString();
+  const now = useMemo(
+    () => getNow({ allowMockNow, search: searchParamsText ? `?${searchParamsText}` : "", storage: null }),
+    [allowMockNow, searchParamsText],
+  );
+  const [filtersOpen, setFiltersOpen] = useState(params.get("filter") === "1");
 
   const filtered = useMemo(() => {
     return bundle.events.filter((event) => {
@@ -174,6 +187,11 @@ export function ScheduleExplorer({ initial, initialView }: { initial: Bundle; in
       if (venueParam && !event.slots.some((slot) => slot.venue.slug === venueParam)) return false;
       if (dayParam && !event.slots.some((slot) => slot.start.slice(0, 10) === dayParam))
         return false;
+      if (categoryParam && event.category !== categoryParam) return false;
+      if (participationParam && event.participation !== participationParam) return false;
+      if (priceParam === "free" && !event.feeLabel.toLowerCase().includes("free")) return false;
+      if (priceParam === "paid" && event.feeLabel.toLowerCase().includes("free")) return false;
+      if (openOnly && event.registrationState !== "open" && event.registrationState !== "closing_soon") return false;
       if (mine && !mineIds.includes(event.id)) return false;
       if (
         following &&
@@ -184,21 +202,37 @@ export function ScheduleExplorer({ initial, initialView }: { initial: Bundle; in
         return false;
       return true;
     });
-  }, [bundle.events, sportParam, venueParam, dayParam, mine, following, mineIds, stars, search]);
+  }, [bundle.events, sportParam, venueParam, dayParam, categoryParam, participationParam, priceParam, openOnly, mine, following, mineIds, stars, search]);
 
-  const now = new Date();
   const live = liveAndNext(filtered, now);
+  const completed = useMemo(
+    () => filtered.filter((event) => event.slots.length > 0 && event.slots.every((slot) => new Date(slot.end) <= now)),
+    [filtered, now],
+  );
+  const activeOrUpcoming = useMemo(() => filtered.filter((event) => !completed.includes(event)), [filtered, completed]);
 
   const byTime = useMemo(() => {
     const map = new Map<string, CatalogEvent[]>();
-    for (const event of filtered) {
+    for (const event of activeOrUpcoming) {
       const slot = event.slots[0];
       if (!slot) continue;
       const key = formatEventTime(slot.start, bundle.festSettings.timezone);
       map.set(key, [...(map.get(key) || []), event]);
     }
     return [...map.entries()];
-  }, [filtered, bundle.festSettings.timezone]);
+  }, [activeOrUpcoming, bundle.festSettings.timezone]);
+  const timelineSlots = filtered.flatMap((event) => event.slots
+    .filter((slot) => !dayParam || slot.start.slice(0, 10) === dayParam)
+    .map((slot) => ({ event, slot })));
+  const slotStart = timelineSlots.length
+    ? Math.floor(Math.min(...timelineSlots.map(({ slot }) => new Date(slot.start).getTime())) / 3_600_000) * 3_600_000
+    : now.getTime();
+  const slotEnd = timelineSlots.length
+    ? Math.ceil(Math.max(...timelineSlots.map(({ slot }) => new Date(slot.end).getTime())) / 3_600_000) * 3_600_000
+    : slotStart + 3_600_000;
+  const timelineEnd = Math.max(slotEnd, slotStart + 3_600_000);
+  const timelineHeight = Math.max(360, ((timelineEnd - slotStart) / 60_000) * 0.8 * timelineZoom);
+  const nowInTimeline = now.getTime() >= slotStart && now.getTime() <= timelineEnd;
 
   return (
     <section className="space-y-4" aria-label="Schedule">
@@ -279,11 +313,37 @@ export function ScheduleExplorer({ initial, initialView }: { initial: Bundle; in
         </select>
         <button
           className="rounded-pill bg-surface flex min-h-11 items-center gap-2 border px-3 text-sm"
-          onClick={() => setParam("filter", "1")}
+          onClick={() => {
+            const next = !filtersOpen;
+            setFiltersOpen(next);
+            setParam("filter", next ? "1" : null);
+          }}
         >
           <SlidersHorizontal className="size-4" /> Filter
         </button>
       </div>
+      {filtersOpen && (
+        <div className="rounded-card bg-surface border-hairline grid gap-2 border p-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="text-xs font-medium">Category
+            <select value={categoryParam || ""} onChange={(event) => setParam("category", event.target.value || null)} className="border-input-border bg-surface mt-1 min-h-11 w-full rounded-lg border px-2 text-sm">
+              <option value="">All categories</option><option value="men">Men</option><option value="women">Women</option><option value="mixed">Mixed</option>
+            </select>
+          </label>
+          <label className="text-xs font-medium">Participation
+            <select value={participationParam || ""} onChange={(event) => setParam("participation", event.target.value || null)} className="border-input-border bg-surface mt-1 min-h-11 w-full rounded-lg border px-2 text-sm">
+              <option value="">Solo and team</option><option value="solo">Solo</option><option value="team">Team</option>
+            </select>
+          </label>
+          <label className="text-xs font-medium">Price
+            <select value={priceParam || ""} onChange={(event) => setParam("price", event.target.value || null)} className="border-input-border bg-surface mt-1 min-h-11 w-full rounded-lg border px-2 text-sm">
+              <option value="">Any price</option><option value="free">Free</option><option value="paid">Paid</option>
+            </select>
+          </label>
+          <label className="flex min-h-11 items-center gap-2 self-end text-sm">
+            <input type="checkbox" checked={openOnly} onChange={(event) => setParam("open", event.target.checked ? "1" : null)} /> Open for registration
+          </label>
+        </div>
+      )}
 
       <nav aria-label="Event day" className="rounded-card bg-tint flex overflow-x-auto">
         {[
@@ -404,29 +464,57 @@ export function ScheduleExplorer({ initial, initialView }: { initial: Bundle; in
               </div>
             </section>
           ))}
+          {completed.length > 0 && (
+            <section className="rounded-card bg-surface border-hairline border p-3">
+              <button type="button" className="text-accent min-h-11 font-bold" aria-expanded={showCompleted} onClick={() => setShowCompleted((value) => !value)}>
+                {showCompleted ? "Hide" : "Show"} completed events ({completed.length})
+              </button>
+              {showCompleted && <div className="mt-2 space-y-3">{completed.map((event) => (
+                <EventTile key={event.id} event={event} href={`/events/${event.slug}`} timeZone={bundle.festSettings.timezone} />
+              ))}</div>}
+            </section>
+          )}
         </div>
       )}
 
       {view === "timeline" && (
         <div className="overflow-x-auto">
-          <div className="grid min-w-[700px] grid-cols-4 gap-3">
-            {venues.map((venue) => (
-              <section key={venue.id} className="rounded-card border p-3">
-                <h3 className="font-bold">{venue.name}</h3>
-                {filtered
-                  .filter((event) => event.slots.some((slot) => slot.venue.id === venue.id))
-                  .map((event) => (
-                    <Link
-                      key={event.id}
-                      href={`/events/${event.slug}`}
-                      className="bg-tint rounded-card mt-3 block p-3 text-sm font-semibold"
-                    >
-                      {formatEventTime(event.slots[0].start, bundle.festSettings.timezone)} ·{" "}
-                      {event.title}
-                    </Link>
-                  ))}
-              </section>
+          <div className="mb-3 flex justify-end gap-2">
+            {[1, 2].map((zoom) => (
+              <button key={zoom} type="button" aria-pressed={timelineZoom === zoom} onClick={() => setTimelineZoom(zoom as 1 | 2)} className={`min-h-11 rounded-full px-4 text-sm font-semibold ${timelineZoom === zoom ? "bg-accent text-on-accent" : "bg-surface border"}`}>
+                {zoom}×
+              </button>
             ))}
+          </div>
+          <div className="relative grid min-w-[760px] grid-cols-[64px_repeat(4,minmax(150px,1fr))]">
+            <div className="relative border-r" style={{ height: timelineHeight }}>
+              {Array.from({ length: Math.floor((timelineEnd - slotStart) / 3_600_000) + 1 }, (_, index) => {
+                const at = new Date(slotStart + index * 3_600_000);
+                return <span key={index} className="text-muted absolute right-2 -translate-y-1/2 text-[10px]" style={{ top: `${(index * 3_600_000 / (timelineEnd - slotStart)) * 100}%` }}>{formatEventTime(at.toISOString(), bundle.festSettings.timezone)}</span>;
+              })}
+            </div>
+            {venues.map((venue) => {
+              const rows = timelineSlots.filter(({ slot }) => slot.venue.id === venue.id);
+              return (
+                <section key={venue.id} className="relative border-r" style={{ height: timelineHeight }}>
+                  <h3 className="bg-surface/90 sticky top-0 z-10 truncate border-b p-2 text-xs font-bold">{venue.name}</h3>
+                  {Array.from({ length: Math.floor((timelineEnd - slotStart) / 3_600_000) }, (_, index) => (
+                    <div key={index} className="pointer-events-none absolute right-0 left-0 border-t border-dashed" style={{ top: `${(index * 3_600_000 / (timelineEnd - slotStart)) * 100}%` }} />
+                  ))}
+                  {rows.map(({ event, slot }) => {
+                    const start = new Date(slot.start).getTime();
+                    const end = new Date(slot.end).getTime();
+                    const top = Math.max(0, ((start - slotStart) / (timelineEnd - slotStart)) * 100);
+                    const height = Math.max(7, ((end - start) / (timelineEnd - slotStart)) * 100);
+                    return <Link key={`${event.id}:${slot.start}`} href={`/events/${event.slug}`} className="rounded-card absolute right-1 left-1 z-[1] overflow-hidden border p-2 text-xs font-semibold shadow-sm" style={{ top: `${top}%`, height: `${height}%`, backgroundColor: `var(--${event.sport.colorKey}, var(--tint))` }}>
+                      <span className="block truncate">{event.title}</span>
+                      <span className="block truncate text-[10px] font-medium">{formatEventTime(slot.start, bundle.festSettings.timezone)}–{formatEventTime(slot.end, bundle.festSettings.timezone)}</span>
+                    </Link>;
+                  })}
+                </section>
+              );
+            })}
+            {nowInTimeline && <div id="timeline-now" className="pointer-events-none absolute right-0 left-16 z-20 border-t-2 border-live" style={{ top: `${((now.getTime() - slotStart) / (timelineEnd - slotStart)) * 100}%` }}><span className="bg-live text-white absolute -top-3 left-0 rounded px-1 text-[10px]">NOW</span></div>}
           </div>
         </div>
       )}
@@ -492,6 +580,18 @@ export function ScheduleExplorer({ initial, initialView }: { initial: Bundle; in
         <p className="text-muted rounded-card border p-6 text-center text-sm">
           No events match this view. Reset filters to see more.
         </p>
+      )}
+      {(view === "list" || view === "timeline") && (
+        <button
+          type="button"
+          className="bg-accent text-on-accent fixed right-4 bottom-24 z-20 min-h-11 rounded-full px-4 text-sm font-bold shadow-lg"
+          onClick={() => {
+            if (view === "timeline") document.getElementById("timeline-now")?.scrollIntoView({ behavior: "smooth", block: "center" });
+            else setParam("view", "live");
+          }}
+        >
+          Live now
+        </button>
       )}
     </section>
   );

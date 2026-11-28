@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { clearPrivateOfflineData } from "@/lib/offline-db";
 import { saveProfile, requestUpload, finishUpload, viewIdDocument, deleteAccount } from "./actions";
 
 export type ProfileValues = {
@@ -90,9 +91,11 @@ function Select({
   );
 }
 export function ProfileForm({
+  userId,
   values,
   colleges,
 }: {
+  userId: string;
   values: ProfileValues;
   colleges: { id: string; name: string }[];
 }) {
@@ -318,6 +321,7 @@ export function ProfileForm({
           onClick={async () => {
             if (window.confirm("Delete your account and profile details?")) {
               try {
+                await clearPrivateOfflineData(userId);
                 await deleteAccount();
                 router.replace("/me");
                 router.refresh();

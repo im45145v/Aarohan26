@@ -35,6 +35,7 @@ export const eventSchema = z
         z.object({ start: z.date(), end: z.date(), venueId: id, label: z.string().optional() }),
       )
       .min(1),
+    description: z.string().trim().max(5000).optional(),
     rules: z.string().trim().min(1),
     status: z.enum(["draft", "open", "closed", "archived"]),
     featured: z.boolean().default(false),

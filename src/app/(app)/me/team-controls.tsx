@@ -11,6 +11,7 @@ type Team = {
   captain: boolean;
   editable: boolean;
   inviteCode?: string;
+  collegeApproval?: { status?: string; note?: string };
   members: { id: string; name: string }[];
 };
 export function TeamControls({ team, userId }: { team: Team; userId: string }) {
@@ -28,6 +29,11 @@ export function TeamControls({ team, userId }: { team: Team; userId: string }) {
   return (
     <div className="mt-3 space-y-3">
       <p className="text-sm font-semibold">Team: {team.name}</p>
+      {team.collegeApproval?.status === "rejected" && team.collegeApproval.note && (
+        <p className="rounded-card border-error bg-live-bg p-3 text-sm">
+          College POC feedback: {team.collegeApproval.note}
+        </p>
+      )}
       {team.captain && team.inviteCode && (
         <p className="text-muted text-sm">
           Invite code: {team.inviteCode} ·{" "}

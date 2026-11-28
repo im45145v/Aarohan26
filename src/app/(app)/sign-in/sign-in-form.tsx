@@ -1,5 +1,6 @@
 "use client";
 import { useActionState } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { requestCode, verifyCode, type LoginState } from "./actions";
 
@@ -66,6 +67,9 @@ export function SignInForm({ next }: { next?: string }) {
               {verifyState.message}
             </p>
           )}
+          <p className="text-muted mt-5 text-xs">
+            By signing in you accept the <Link className="text-accent underline" href="/terms">terms</Link> and <Link className="text-accent underline" href="/privacy">privacy notice</Link>.
+          </p>
         </form>
       )}
     </div>

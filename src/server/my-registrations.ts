@@ -8,9 +8,11 @@ import { User } from "@/models/User";
 
 type Row = {
   _id: Types.ObjectId;
+  userId: Types.ObjectId;
   eventId: Types.ObjectId;
   teamId?: Types.ObjectId;
   status: string;
+  paidAt?: Date;
 };
 type TeamRow = {
   _id: Types.ObjectId;
@@ -21,12 +23,15 @@ type TeamRow = {
   lockedAt?: Date;
   status: string;
   members: { userId?: Types.ObjectId; email?: string; status: string }[];
+  paymentMode?: "captain" | "split";
+  collegeApproval?: { status?: string; note?: string };
 };
 type EventRow = {
   _id: Types.ObjectId;
   title: string;
   slug: string;
   slots: { start: Date; end: Date; venueId: Types.ObjectId }[];
+  teamPayment?: "captain" | "split";
 };
 
 export async function getMyRegistrations(userId: string) {
@@ -47,7 +52,7 @@ export async function getMyRegistrations(userId: string) {
     ...teams.map((team) => team.eventId),
   ];
   const events = await Event.find({ _id: { $in: eventIds } })
-    .select("title slug slots")
+    .select("title slug slots teamPayment")
     .lean<EventRow[]>();
   const memberIds = teams.flatMap((team) =>
     team.members.flatMap((member) => (member.userId ? [member.userId] : [])),
@@ -67,6 +72,7 @@ export async function getMyRegistrations(userId: string) {
       return {
         id: String(row._id),
         status: row.status,
+        paidAt: row.paidAt?.toISOString(),
         title: event?.title ?? "Event unavailable",
         slug: event?.slug,
         slots: (event?.slots || []).map((slot) => ({
@@ -78,8 +84,15 @@ export async function getMyRegistrations(userId: string) {
               id: String(team._id),
               name: team.name,
               captain: String(team.captainId) === userId,
+              paymentMode: event?.teamPayment ?? "captain",
               inviteCode: String(team.captainId) === userId ? team.inviteCode : undefined,
               editable: team.status === "draft" && !team.lockedAt,
+              collegeApproval: team.collegeApproval
+                ? {
+                    status: team.collegeApproval.status,
+                    note: team.collegeApproval.note,
+                  }
+                : undefined,
               members: team.members
                 .filter((member) => member.status === "joined" && member.userId)
                 .map((member) => ({

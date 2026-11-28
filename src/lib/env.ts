@@ -32,9 +32,7 @@ const boolString = z
 /** Variables safe for the browser (NEXT_PUBLIC_ only). */
 export const publicEnvSchema = z.object({
   NEXT_PUBLIC_APP_URL: z.url(),
-  // TODO(step 5): required once checkout exists.
   NEXT_PUBLIC_RAZORPAY_KEY_ID: optional(z.string()),
-  // TODO(step 8): required once web push exists.
   NEXT_PUBLIC_VAPID_PUBLIC_KEY: optional(z.string()),
 });
 
@@ -45,6 +43,8 @@ export const serverEnvSchema = z.object({
   FEST_TIMEZONE: timeZone,
   FEST_START_DATE: isoDate,
   FEST_END_DATE: isoDate,
+  FEST_RECEIPT_PREFIX: optional(z.string().regex(/^[A-Z0-9]{2,8}$/)),
+  FEST_GSTIN: optional(z.string().max(32)),
   ALLOW_MOCK_NOW: boolString,
 
   // The rest stay optional until the step that uses them.
@@ -139,5 +139,19 @@ export function getDatabaseEnv() {
     })
     .safeParse(process.env);
   if (!parsed.success) throw new Error(`Invalid database environment:\n${format(parsed.error)}`);
+  return parsed.data;
+}
+
+export function getPaymentsEnv() {
+  const parsed = serverEnvSchema
+    .extend({
+      MONGODB_URI: z.string().min(1),
+      MONGODB_DB: z.string().min(1),
+      NEXT_PUBLIC_RAZORPAY_KEY_ID: z.string().min(1),
+      RAZORPAY_KEY_SECRET: z.string().min(1),
+      RAZORPAY_WEBHOOK_SECRET: z.string().min(1),
+    })
+    .safeParse(process.env);
+  if (!parsed.success) throw new Error(`Invalid payments environment:\n${format(parsed.error)}`);
   return parsed.data;
 }

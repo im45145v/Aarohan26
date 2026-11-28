@@ -12,7 +12,7 @@ const schema = new Schema(
     minWomen: Number,
     feePaise: { type: Number, required: true, min: 0 },
     feeUnit: { type: String, enum: ["per_person", "per_team"], required: true },
-    teamPayment: { type: String, enum: ["captain", "split"] },
+    teamPayment: { type: String, enum: ["captain", "split"], default: "captain" },
     capacity: { type: Number, required: true, min: 1 },
     confirmedCount: { type: Number, default: 0, min: 0 },
     heldCount: { type: Number, default: 0, min: 0 },
@@ -38,6 +38,7 @@ const schema = new Schema(
         _id: false,
       },
     ],
+    description: { type: String, maxlength: 5000 },
     rules: { type: String, required: true },
     status: {
       type: String,

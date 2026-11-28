@@ -138,8 +138,13 @@ export function RegisterButton({
                 ? "Confirmed"
                 : result.status === "pending_college_approval"
                   ? "Waiting for your college POC"
-                  : "Ready to pay (payments arrive in the next step)"}
+                  : "Registration saved. Continue to secure checkout from Me."}
             </p>
+          )}
+          {result.status === "pending_payment" && (
+            <Link className="text-accent mt-2 inline-flex min-h-11 items-center underline" href="/me">
+              Go to Me to pay
+            </Link>
           )}
           {result.inviteCode && (
             <p role="status" className="mt-4">

@@ -51,6 +51,7 @@ export type CatalogEvent = {
   collegeApproval: boolean;
   eligibility: { colleges: string[]; programmes: string[] };
   slots: { start: string; end: string; venue: CatalogVenue; label?: string }[];
+  description?: string;
   rules: string;
   featured: boolean;
 };
@@ -83,6 +84,7 @@ type RawEvent = {
   collegeApproval: boolean;
   eligibility?: { colleges?: Types.ObjectId[]; programmes?: string[] };
   slots: { start: Date; end: Date; venueId: Types.ObjectId; label?: string }[];
+  description?: string;
   rules: string;
   featured: boolean;
 };
@@ -173,6 +175,7 @@ async function loadCatalog(mockNow?: string): Promise<CatalogEvent[]> {
         programmes: event.eligibility?.programmes || [],
       },
       slots,
+      description: event.description,
       rules: event.rules,
       featured: event.featured,
     };
