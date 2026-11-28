@@ -14,12 +14,69 @@ vi.mock("@/models/User", () => ({
     })),
   },
 }));
-import { can, getAuthorizationUser, getPocCollegeIds, type AuthzUser } from "./authz";
+import { can, getAuthorizationUser, getPocCollegeIds, type Action, type AuthzUser } from "./authz";
 
 describe("authorization", () => {
   const participant: AuthzUser = { id: "p", roles: [] };
   const admin: AuthzUser = { id: "a", roles: [{ role: "admin" }] };
   const poc: AuthzUser = { id: "c", roles: [{ role: "college_poc", collegeId: "college-a" }] };
+  const manager: AuthzUser = {
+    id: "m",
+    roles: [{ role: "event_manager", eventIds: ["event-a"] }],
+  };
+  const volunteer: AuthzUser = { id: "v", roles: [{ role: "volunteer", eventIds: ["event-a"] }] };
+  const adminOnly: Action[] = [
+    "role:assign",
+    "college:manage",
+    "event:create",
+    "event:edit-config",
+    "registration:comp",
+    "refund:create",
+    "finance:read",
+    "audit:read",
+  ];
+
+  it.each(adminOnly)("restricts %s to admins regardless of scope", (action) => {
+    for (const resource of [{}, { eventId: "event-a", collegeId: "college-a" }]) {
+      expect(can(admin, action, resource)).toBe(true);
+      for (const user of [participant, manager, volunteer, poc]) {
+        expect(can(user, action, resource)).toBe(false);
+      }
+    }
+  });
+
+  it.each(["event:edit-content", "export:event"] as const)(
+    "restricts %s to assigned events",
+    (action) => {
+      expect(can(admin, action)).toBe(true);
+      expect(can(manager, action, { eventId: "event-a" })).toBe(true);
+      expect(can(manager, action, { eventId: "event-b" })).toBe(false);
+      expect(can(manager, action)).toBe(false);
+      for (const user of [participant, volunteer, poc]) {
+        expect(can(user, action, { eventId: "event-a", collegeId: "college-a" })).toBe(false);
+      }
+    },
+  );
+
+  it("scopes registration lists to assigned events or the POC's college", () => {
+    expect(can(admin, "registration:list", { collegeId: "college-b" })).toBe(true);
+    expect(can(manager, "registration:list", { eventId: "event-a" })).toBe(true);
+    expect(can(manager, "registration:list", { eventId: "event-b" })).toBe(false);
+    expect(can(poc, "registration:list", { collegeId: "college-a" })).toBe(true);
+    expect(can(poc, "registration:list", { collegeId: "college-b" })).toBe(false);
+    for (const user of [participant, volunteer, manager, poc]) {
+      expect(can(user, "registration:list")).toBe(false);
+    }
+  });
+
+  it("scopes college exports to the POC's grant, while allowing admin preview", () => {
+    expect(can(admin, "export:college", { collegeId: "college-b" })).toBe(true);
+    expect(can(poc, "export:college", { collegeId: "college-a" })).toBe(true);
+    expect(can(poc, "export:college", { collegeId: "college-b" })).toBe(false);
+    for (const user of [participant, volunteer, manager, poc]) {
+      expect(can(user, "export:college")).toBe(false);
+    }
+  });
   it("allows a participant to edit and read only their own user", () => {
     expect(can(participant, "profile:edit-own", { userId: "p" })).toBe(true);
     expect(can(participant, "user:read", { userId: "p" })).toBe(true);
