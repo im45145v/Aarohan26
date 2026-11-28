@@ -16,5 +16,6 @@ export const NAV_ITEMS: NavItem[] = [
 ];
 
 export function isActive(pathname: string, href: string): boolean {
+  if (href === "/me" && pathname === "/sign-in") return true;
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }

@@ -1,5 +1,6 @@
 import { AppHeader } from "@/components/shell/app-header";
 import { TabBar } from "@/components/shell/tab-bar";
+import { SelectionBar } from "@/components/events/selection";
 
 // Persistent shell: header and tab bar live here so tab switches never remount them.
 export default function AppLayout({ children }: { children: React.ReactNode }) {
@@ -12,6 +13,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       >
         {children}
       </main>
+      <SelectionBar />
       <TabBar />
     </>
   );

@@ -2,9 +2,38 @@ import { InstallNudge } from "@/components/home/install-nudge";
 import { PhaseHero } from "@/components/home/phase-hero";
 import { getFestWindow } from "@/lib/clock";
 import { getServerEnv } from "@/lib/env";
+import { getNow, getPhase } from "@/lib/clock";
+import { currentUser } from "@/server/current-user";
+import { getMyRegistrations } from "@/server/my-registrations";
+import { listEvents } from "@/server/events";
+import { liveAndNext } from "@/lib/schedule";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { CalendarClock, MapPin } from "lucide-react";
 
-export default function HomePage() {
+export const dynamic = "force-dynamic";
+
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const env = getServerEnv();
+  const query = await searchParams;
+  const mock =
+    env.ALLOW_MOCK_NOW && typeof query.mockNow === "string"
+      ? `?mockNow=${encodeURIComponent(query.mockNow)}`
+      : "";
+  const now = getNow({ allowMockNow: env.ALLOW_MOCK_NOW, search: mock, storage: null });
+  const phase = getPhase(now);
+  const events = await listEvents({}, now.toISOString());
+  const user = await currentUser();
+  const mine = user ? await getMyRegistrations(user.id) : { registrations: [], invitations: [] };
+  const live = liveAndNext(events, now);
+  const mineEvents = mine.registrations
+    .filter((registration) => registration.status !== "cancelled")
+    .map((registration) => events.find((event) => event.slug === registration.slug))
+    .filter((event): event is (typeof events)[number] => Boolean(event));
   return (
     <div className="mx-auto flex max-w-[720px] flex-col gap-6">
       <p className="text-accent text-[32px] leading-[1.5] font-extrabold tracking-[-1px]">
@@ -16,6 +45,57 @@ export default function HomePage() {
         allowMockNow={env.ALLOW_MOCK_NOW}
       />
       <InstallNudge />
+      {phase === "pre" && (
+        <section className="rounded-card bg-surface space-y-3 border p-4">
+          <h2 className="font-bold">Your registration status</h2>
+          {mineEvents.length ? (
+            mineEvents.map((event) => (
+              <Link key={event.id} href={`/events/${event.slug}`} className="block text-sm">
+                <span className="font-semibold">{event.title}</span>
+                <span className="text-muted ml-2">{event.registrationState}</span>
+              </Link>
+            ))
+          ) : (
+            <p className="text-muted text-sm">No event registrations yet.</p>
+          )}
+          <Button asChild size="sm">
+            <Link href="/events">Register for events</Link>
+          </Button>
+        </section>
+      )}
+      {phase === "live" && (
+        <section className="rounded-card bg-surface space-y-3 border p-4">
+          <h2 className="font-bold">Live now</h2>
+          {live.live.length ? (
+            live.live.map((event) => (
+              <Link key={event.id} href={`/events/${event.slug}`} className="block">
+                <p className="font-semibold">{event.title}</p>
+                {event.slots[0] && (
+                  <p className="text-muted flex items-center gap-2 text-xs">
+                    <CalendarClock className="size-3.5" />
+                    <MapPin className="size-3.5" /> {event.slots[0].venue.name}
+                  </p>
+                )}
+              </Link>
+            ))
+          ) : (
+            <p className="text-muted text-sm">No live events right now.</p>
+          )}
+          {mineEvents.length > 0 && (
+            <Button asChild variant="secondary" size="sm">
+              <Link href="/me">My events</Link>
+            </Button>
+          )}
+        </section>
+      )}
+      {phase === "post" && (
+        <section className="rounded-card bg-surface border p-4">
+          <h2 className="font-bold">Post-event</h2>
+          <p className="text-muted mt-1 text-sm">
+            Final results and certificates will appear here when published.
+          </p>
+        </section>
+      )}
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { LogoMark } from "./logo-mark";
 import { NAV_ITEMS, isActive } from "./nav-items";
 import { OfflinePill } from "./offline-pill";
+import { StarCount } from "./star-count";
 
 /** Glass header on phones; becomes the top nav (logo, links, actions) from 1024px. */
 export function AppHeader() {
@@ -54,6 +55,7 @@ export function AppHeader() {
 
         <div className="flex items-center justify-end gap-2 lg:w-48">
           <OfflinePill />
+          <StarCount />
           <Button variant="icon" size="icon" aria-label="Notifications">
             <Bell className="size-4" />
           </Button>

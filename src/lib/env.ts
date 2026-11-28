@@ -1,5 +1,11 @@
 import { z } from "zod";
 
+/** Used by standalone scripts; Next.js loads its own environment for the app. */
+export async function loadScriptEnv() {
+  const { loadEnvConfig } = await import(/* webpackIgnore: true */ "@next/env");
+  loadEnvConfig(process.cwd());
+}
+
 // Empty strings in .env files (e.g. `KEY=`) count as "not set".
 const optional = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (v === "" ? undefined : v), schema.optional());
@@ -52,6 +58,14 @@ export const serverEnvSchema = z.object({
   APP_AWS_ACCESS_KEY_ID: optional(z.string()),
   APP_AWS_SECRET_ACCESS_KEY: optional(z.string()),
   SES_FROM_EMAIL: optional(z.string()),
+  // Local SES-compatible test endpoint, accepted only on loopback and outside production.
+  DEV_SES_ENDPOINT: optional(
+    z.url().refine((value) => {
+      const url = new URL(value);
+      return url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+    }, "Development SES endpoint must be a loopback HTTP URL"),
+  ),
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   S3_BUCKET_UPLOADS: optional(z.string()),
   S3_BUCKET_CERTIFICATES: optional(z.string()),
   RAZORPAY_KEY_SECRET: optional(z.string()),
@@ -92,11 +106,38 @@ export function getServerEnv(): ServerEnv {
   if (typeof window !== "undefined") {
     throw new Error("getServerEnv() must not be called in the browser.");
   }
+
   if (serverEnv) return serverEnv;
   const parsed = serverEnvSchema.safeParse(process.env);
   if (!parsed.success) {
     throw new Error(`Invalid server environment (see .env.example):\n${format(parsed.error)}`);
   }
+
   serverEnv = parsed.data;
   return serverEnv;
+}
+
+/** Validate step-specific configuration at the point it is needed. */
+export function getAuthEnv() {
+  const parsed = serverEnvSchema
+    .extend({
+      MONGODB_URI: z.string().min(1),
+      MONGODB_DB: z.string().min(1),
+      AUTH_SECRET: z.string().min(32),
+      OTP_TTL_MINUTES: z.coerce.number().int().positive().default(10),
+    })
+    .safeParse(process.env);
+  if (!parsed.success) throw new Error(`Invalid auth environment:\n${format(parsed.error)}`);
+  return parsed.data;
+}
+
+export function getDatabaseEnv() {
+  const parsed = z
+    .object({
+      MONGODB_URI: z.string().min(1),
+      MONGODB_DB: z.string().min(1),
+    })
+    .safeParse(process.env);
+  if (!parsed.success) throw new Error(`Invalid database environment:\n${format(parsed.error)}`);
+  return parsed.data;
 }

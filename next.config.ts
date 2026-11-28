@@ -1,8 +1,8 @@
 import withSerwistInit from "@serwist/next";
 import type { NextConfig } from "next";
 
-// App shell routes (the five tabs) and the offline fallback.
-const SHELL_ROUTES = ["/", "/events", "/scores", "/map", "/me", "/offline"];
+// Public shell routes and the offline fallback. /me is private and must not be precached.
+const SHELL_ROUTES = ["/", "/scores", "/map", "/offline"];
 const CHROME_ASSETS = [
   "/manifest.webmanifest",
   "/icons/icon-192.png",
