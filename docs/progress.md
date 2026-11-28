@@ -200,3 +200,38 @@ Do not treat the deployment documents or local unit tests as go-live approval.
   responses checked request and verification throttling and success navigation;
   it did not test email delivery or an installed PWA. Staging and live-vendor
   verification remain needed.
+
+## Final repository completion pass
+
+- The production build is now reproducible without real secrets: `scripts/build.mjs`
+  supplies only safe placeholder build values and runs the authorization inventory
+  before `next build --webpack`.
+- Certificate issuance is implemented for closed or archived events. Checked-in
+  confirmed registrants receive participation certificates; solo or team winners
+  receive winner certificates; team certificates cover confirmed joined members
+  and the captain. Issuance is batch-limited, stable-S3-keyed, idempotent through
+  unique MongoDB certificate indexes, and creates a durable inbox notification.
+- `/me/certificates` provides owner-only 60-second presigned downloads.
+  `/verify/[code]` displays only name, event, rank and issue date.
+- Final local verification: 240 tests pass, 47 integration tests remain skipped
+  without `MONGO_TEST_URI`, lint and typecheck pass, and `pnpm build` completes.
+  The production server shell returned 200 with security headers; `/api/health`
+  correctly returned 503 without a configured MongoDB instance.
+- The remaining acceptance items are account and environment sign-off only:
+  actual AWS Amplify staging/production deployment, SES/S3/Atlas setup,
+  EventBridge cron operation, Razorpay test/live webhook and refund rehearsal,
+  real-device PWA/offline/camera tests, slow-3G and staging load tests, and restore
+  rehearsal. These cannot be honestly marked passed from this workspace.
+
+### Final launch-hardening verification
+
+- Added `pnpm smoke` for staging HTTPS shell checks and `pnpm staging-load-check`
+  for staging-only catalog concurrency checks. Both refuse unsafe production
+  targets.
+- Home and public certificate verification now degrade to user-safe empty/not-found
+  states when MongoDB is unavailable instead of returning 500.
+- A production-server smoke sweep returned HTTP 200 for `/`, `/events`, `/scores`,
+  `/map`, `/offline`, `/me/tickets`, and `/verify/invalid`.
+- Final verification: 240 tests pass, 47 vendor/Mongo integration tests remain
+  skipped without external configuration, lint and typecheck pass, and the
+  production build completes.

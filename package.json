@@ -9,13 +9,15 @@
   "packageManager": "pnpm@10.32.1",
   "scripts": {
     "dev": "next dev --webpack",
-    "build": "vitest run tests/authz-inventory.test.ts && next build --webpack",
+    "build": "node scripts/build.mjs",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "seed": "tsx scripts/seed.ts",
     "retention": "tsx scripts/retention.ts",
+    "smoke": "node scripts/smoke.mjs",
+    "staging-load-check": "node scripts/staging-load-check.mjs",
     "build:cron-relay": "esbuild infra/cron-relay.ts --bundle --platform=node --target=node22 --format=cjs --outfile=dist/cron-relay/index.js",
     "format": "prettier --write ."
   },

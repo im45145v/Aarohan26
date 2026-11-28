@@ -83,6 +83,9 @@ export default async function MePage() {
           <Button asChild variant="secondary" size="sm">
             <Link href="/me/tickets">My tickets</Link>
           </Button>
+          <Button asChild variant="secondary" size="sm">
+            <Link href="/me/certificates">My certificates</Link>
+          </Button>
         </div>
         {(() => {
           const clashes = findClashes(

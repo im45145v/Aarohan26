@@ -1,8 +1,9 @@
 # AWS Amplify deployment
 
-> **Not production-ready.** Steps 10 and 11 are incomplete. This document is a
-> starting point, not evidence that scheduling, secrets, authorization, security,
-> retention, vendor integrations, or staging have been verified.
+> **Repository implementation is complete, but account-level deployment is not.**
+> AWS Amplify, SES, S3, Atlas, EventBridge, Secrets Manager, Razorpay live keys,
+> staging sign-off and production go-live must be performed and documented by the
+> named human owner. Local builds and tests are not deployment evidence.
 
 ## Staging and production
 

@@ -5,7 +5,7 @@ const schema = new Schema(
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
     kind: {
       type: String,
-      enum: ["announcement", "reminder", "nudge", "chat", "payment"],
+      enum: ["announcement", "reminder", "nudge", "chat", "payment", "certificate"],
       required: true,
     },
     title: { type: String, required: true, maxlength: 120 },

@@ -29,12 +29,36 @@ export default async function HomePage({
       : "";
   const now = getNow({ allowMockNow: env.ALLOW_MOCK_NOW, search: mock, storage: null });
   const phase = getPhase(now);
-  const events = await listEvents({}, now.toISOString());
+  let events: Awaited<ReturnType<typeof listEvents>> = [];
+  try {
+    events = await listEvents({}, now.toISOString());
+  } catch {
+    events = [];
+  }
   const user = await currentUser();
-  const mine = user ? await getMyRegistrations(user.id) : { registrations: [], invitations: [] };
-  const inbox = user ? await listNotifications(user.id) : [];
+  let mine: Awaited<ReturnType<typeof getMyRegistrations>> = { registrations: [], invitations: [] };
+  if (user) {
+    try {
+      mine = await getMyRegistrations(user.id);
+    } catch {
+      mine = { registrations: [], invitations: [] };
+    }
+  }
+  let inbox: Awaited<ReturnType<typeof listNotifications>> = [];
+  if (user) {
+    try {
+      inbox = await listNotifications(user.id);
+    } catch {
+      inbox = [];
+    }
+  }
   const live = liveAndNext(events, now);
-  const highlights = await getHomeScores(phase, events.map((event) => event.id), mine.registrations);
+  let highlights: Awaited<ReturnType<typeof getHomeScores>> = { fixtures: [], tally: [] };
+  try {
+    highlights = await getHomeScores(phase, events.map((event) => event.id), mine.registrations);
+  } catch {
+    highlights = { fixtures: [], tally: [] };
+  }
   const eventNames = new Map(events.map((event) => [event.id, event.title]));
   const mineEvents = mine.registrations
     .filter((registration) => registration.status !== "cancelled")
@@ -64,7 +88,7 @@ export default async function HomePage({
             {highlights.tally.map((row) => <li key={row.collegeId}>{row.name} · {row.gold} gold · {row.silver} silver · {row.bronze} bronze</li>)}
           </ol> : <p className="text-muted text-sm">No medals have been published yet.</p>}
           <Link href="/scores?view=medals" className="text-accent inline-flex min-h-11 items-center text-sm font-bold">View medal tally →</Link>
-          {phase === "post" && <p className="text-muted text-sm">Certificate issuance is not available yet.</p>}
+          {phase === "post" && <Link href="/me/certificates" className="text-accent inline-flex min-h-11 items-center text-sm font-bold">View my certificates →</Link>}
         </>}
       </section>}
       <InstallNudge />

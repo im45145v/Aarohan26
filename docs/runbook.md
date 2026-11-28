@@ -32,3 +32,44 @@ Pause OTP retries, confirm SES quota and DNS identity, verify recipients while s
 ## Restore
 
 Restore Atlas to a named scratch cluster, validate the database name and TLS connection, run smoke queries and `/api/health`, then schedule a maintenance window for cutover. Never restore live payment records into a second public cluster.
+
+## Certificate issuance stuck
+
+1. Confirm the event is closed or archived and the certificate route is called with the event manager or admin account.
+2. Re-run issuance. MongoDB's unique `(userId, eventId, kind)` index and stable S3 keys make retries idempotent.
+3. If S3 succeeds but database creation fails, re-run; the upload is overwritten with the same private key.
+4. Revoke an issued certificate by deleting the Certificate row only through an approved maintenance script, then rotate or remove the public verification code. Do not expose user phone numbers or ID documents.
+
+## 360px and offline checks
+
+1. Start the production server with staging environment values.
+2. Open `/scores`, `/map`, `/me/tickets`, `/offline` and `/offline/scan` at 360px.
+3. Disable the network after the shell loads and hard-refresh the precached shell routes. Confirm cached scores/map/tickets show honest freshness and no personalized HTML is cached.
+4. Re-enable the network and verify Ably/polling recovery, manifest sync and check-in queue sync.
+
+## Production go-live checklist
+
+| Owner | Check | Target date |
+| --- | --- | --- |
+| AWS operator | Amplify staging and production branches deployed | Assign before go-live |
+| AWS operator | Secrets Manager, IAM, SES, S3 and Atlas configured | Assign before go-live |
+| Scheduler owner | Four cron schedules firing and DLQs empty | Assign before go-live |
+| Razorpay owner | Test and live webhooks, ₹1-₹10 capture/refund rehearsal | Assign before go-live |
+| Security owner | CSP enforced after staging report-only review | Assign before go-live |
+| QA owner | 360px, slow-3G, offline, 300-VU staging load and restore rehearsal | Assign before go-live |
+
+## Local verification commands
+
+```sh
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+SMOKE_ORIGIN=https://staging.example pnpm smoke
+LOAD_CHECK_ORIGIN=https://staging.example LOAD_CHECK_USERS=300 LOAD_CHECK_CONCURRENCY=25 pnpm staging-load-check
+```
+
+The smoke script accepts only staging HTTPS or loopback HTTP. The catalog load
+check refuses non-HTTPS origins and must never be pointed at production or live
+Razorpay credentials. A staging registration-opening check must also verify
+`confirmedCount + heldCount <= capacity` in MongoDB.
