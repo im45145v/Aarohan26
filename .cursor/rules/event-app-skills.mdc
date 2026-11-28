@@ -1,0 +1,14 @@
+---
+description: When building UI or product for the Aarohan26 event app, read the event-app design and UX skills first.
+alwaysApply: false
+---
+
+When the task is planning or building the event app's product, information architecture, flows, or UI, read these skill files before making decisions or writing code:
+
+- Product, IA, and flows: `skills/event-app-ux-philosophy/SKILL.md`
+- Accounts, registration, payments, check-in: `skills/event-registration-and-payments/SKILL.md`
+- Visual design (colours, type, layout, components, motion): `skills/event-app-design-style/SKILL.md`
+
+Those paths are the canonical copies. Cursor also has the same skills under `.cursor/skills/` for automatic discovery.
+
+Re-theme the starter violet accent (`#7235ed`) to Aarohan26's brand colour. Keep one saturated accent for actions and pastels for categories.
