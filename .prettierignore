@@ -1,0 +1,13 @@
+.next
+node_modules
+pnpm-lock.yaml
+public/sw.js
+skills
+.claude
+.agents
+.cursor
+docs
+AGENTS.md
+CLAUDE.md
+README.md
+.github
