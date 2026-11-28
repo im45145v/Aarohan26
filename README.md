@@ -1,6 +1,6 @@
 # Aarohan26
 
-This repo holds the starting rules and the build plan for the Aarohan26 event web app (a sports fest between the eastern IIMs): three portable agent skills that describe how the app should work, how it should look and how registration and payments work, plus a step-by-step GitHub Copilot build plan, laid out so Grok Bot, Cursor, GitHub Copilot, OpenAI Codex, and Claude Code can all find them. There is no app code yet: build it by following `docs/build-plan.md`, one step at a time. The focus is the attendee experience before and during the event.
+This repo holds the starting rules and the build plan for the Aarohan26 event web app (a sports fest between the eastern IIMs): three portable agent skills that describe how the app should work, how it should look and how registration and payments work, plus a step-by-step GitHub Copilot build plan, laid out so Grok Bot, Cursor, GitHub Copilot, OpenAI Codex, and Claude Code can all find them. Build it by following `docs/build-plan.md`, one step at a time; see `docs/progress.md` for what exists and how to run it (`pnpm install`, copy `.env.example` to `.env.local`, `pnpm dev`). The focus is the attendee experience before and during the event.
 
 ## Folder map
 

@@ -1,0 +1,217 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/*
+ * Design tokens: the ONLY place colours, radii, shadows and font settings are defined.
+ * Re-theme by editing this block. Names follow skills/event-app-design-style/SKILL.md section 2.
+ */
+:root {
+  /* TODO brand colour: placeholder accent (hue 224). 6.6:1 on white, 6.2:1 with --on-accent text. */
+  --accent: #2251d3;
+  --accent-strong: #1641b6;
+  --accent-hover: #1e47b8;
+  --accent-soft: #d1dcfa;
+  --accent-wash: #dee6fc;
+  --on-accent: #ffffff;
+  --tint: #edf1fd;
+
+  /* Neutrals tinted toward the accent hue */
+  --fg: #0e1425;
+  --fg-strong: #0a101f;
+  --muted: #4f5972;
+  --hairline: rgba(14, 24, 60, 0.1);
+  --input-border: #d9dde8;
+  --panel: #f7f8fa;
+  --surface: #ffffff;
+
+  /* Fixed meaning colours (not brand) */
+  --live: #d7282b;
+  --live-bg: #fff0f0;
+  --error: #b42124;
+  --success: #00791f;
+  --success-bg: #d5f4dd;
+  --featured: #ffa366;
+  --offline: #b34700;
+  --offline-bg: #fff0e6;
+
+  /* Category pastels: fills only, never text. Dark --fg-strong text on each is above 4.5:1. */
+  --cat-1: #fbd0ed;
+  --cat-2: #fbf5d0;
+  --cat-3: #fbe7d0;
+  --cat-4: #eceef4;
+  --cat-5: #e2d0fb;
+  --cat-6: #d0edfb;
+  --cat-7: #d0d3fb;
+  --cat-8: #fbd0d3;
+  --cat-9: #d0fbf0;
+
+  /* Surfaces */
+  --page-from: #f4f7ff;
+  --page-to: #dfe8ff;
+  --hero-from: #f7f9ff;
+  --hero-to: #f1f5ff;
+  --glass: rgba(255, 255, 255, 0.75);
+  --glass-solid: #ffffff;
+  --glass-blur: 8px;
+  --scrim: rgba(0, 0, 0, 0.64);
+  --skeleton: rgba(10, 16, 31, 0.07);
+
+  /* Radii */
+  --radius-tag: 4px;
+  --radius-card: 8px;
+  --radius-hero: 12px;
+  --radius-sheet: 16px;
+
+  /* Shadows */
+  --shadow-float: 0 1px 3px rgba(14, 24, 60, 0.1), 0 1px 2px rgba(14, 24, 60, 0.1);
+  --shadow-bar-up: 0 -1px 4px rgba(0, 0, 0, 0.06);
+
+  /* Layout and motion */
+  --header-h: 56px;
+  --nav-h: 65px;
+  --tabbar-h: 64px;
+  --duration: 150ms;
+  --font-sans: var(--font-poppins), system-ui, sans-serif;
+}
+
+@theme inline {
+  --color-fg: var(--fg);
+  --color-fg-strong: var(--fg-strong);
+  --color-muted: var(--muted);
+  --color-hairline: var(--hairline);
+  --color-input-border: var(--input-border);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-wash: var(--accent-wash);
+  --color-on-accent: var(--on-accent);
+  --color-tint: var(--tint);
+  --color-panel: var(--panel);
+  --color-surface: var(--surface);
+  --color-live: var(--live);
+  --color-live-bg: var(--live-bg);
+  --color-error: var(--error);
+  --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
+  --color-featured: var(--featured);
+  --color-offline: var(--offline);
+  --color-offline-bg: var(--offline-bg);
+  --color-cat-1: var(--cat-1);
+  --color-cat-2: var(--cat-2);
+  --color-cat-3: var(--cat-3);
+  --color-cat-4: var(--cat-4);
+  --color-cat-5: var(--cat-5);
+  --color-cat-6: var(--cat-6);
+  --color-cat-7: var(--cat-7);
+  --color-cat-8: var(--cat-8);
+  --color-cat-9: var(--cat-9);
+  --color-skeleton: var(--skeleton);
+
+  /* shadcn/ui aliases onto the semantic tokens */
+  --color-background: var(--panel);
+  --color-foreground: var(--fg);
+  --color-primary: var(--accent);
+  --color-primary-foreground: var(--on-accent);
+  --color-secondary: var(--surface);
+  --color-secondary-foreground: var(--fg-strong);
+  --color-destructive: var(--live);
+  --color-border: var(--hairline);
+  --color-input: var(--input-border);
+  --color-ring: var(--accent);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--fg);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--fg-strong);
+  --color-muted-foreground: var(--muted);
+
+  --radius-tag: var(--radius-tag);
+  --radius-card: var(--radius-card);
+  --radius-hero: var(--radius-hero);
+  --radius-sheet: var(--radius-sheet);
+  --shadow-float: var(--shadow-float);
+  --font-sans: var(--font-sans);
+}
+
+@layer base {
+  * {
+    border-color: var(--hairline);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    min-height: 100dvh;
+    color: var(--fg);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 20px;
+    background: linear-gradient(to top, var(--page-to), var(--page-from) 80%) fixed;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .glass {
+    background: var(--glass-solid);
+    border: 1px solid var(--hairline);
+  }
+
+  @supports (backdrop-filter: blur(1px)) {
+    .glass {
+      background: var(--glass);
+      backdrop-filter: blur(var(--glass-blur));
+      -webkit-backdrop-filter: blur(var(--glass-blur));
+    }
+  }
+
+  .hero-card {
+    background: linear-gradient(to top, var(--hero-from) 20%, var(--hero-to));
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-hero);
+  }
+
+  .press {
+    transition:
+      transform var(--duration) ease-out,
+      background-color var(--duration) ease-out,
+      border-color var(--duration) ease-out;
+  }
+
+  .press:active {
+    transform: scale(0.97);
+  }
+
+  .pulse {
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .press:active {
+    transform: none;
+  }
+}
