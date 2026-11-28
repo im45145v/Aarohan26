@@ -4,7 +4,8 @@ import { useActionState, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { clearPrivateOfflineData } from "@/lib/offline-db";
-import { saveProfile, requestUpload, finishUpload, viewIdDocument, deleteAccount } from "./actions";
+import { requestUpload, UploadRateLimitError } from "@/lib/upload-client";
+import { saveProfile, finishUpload, viewIdDocument, deleteAccount } from "./actions";
 
 export type ProfileValues = {
   name: string;
@@ -130,8 +131,10 @@ export function ProfileForm({
       await finishUpload(key);
       setHasId(true);
       setUploadMessage("College ID uploaded.");
-    } catch {
-      setUploadMessage("Upload failed. Please try again.");
+    } catch (error) {
+      setUploadMessage(error instanceof UploadRateLimitError
+        ? "Too many upload attempts. Please wait a minute and try again."
+        : "Upload failed. Please try again.");
     } finally {
       setUploading(false);
     }

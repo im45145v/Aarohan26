@@ -14,6 +14,12 @@ export const credentialsSchema = z.object({
 export const hashCode = (secret: string, email: string, code: string) =>
   createHmac("sha256", secret).update(`${email}\0${code}`).digest("hex");
 
+export class OtpRequestRateLimitError extends Error {
+  constructor() {
+    super("Too many code requests. Please try again later.");
+  }
+}
+
 export async function requestOtp(emailInput: unknown, ip: string): Promise<void> {
   const email = emailSchema.parse(emailInput);
   const env = getAuthEnv();
@@ -23,7 +29,7 @@ export async function requestOtp(emailInput: unknown, ip: string): Promise<void>
     consumeRateLimit(`otp-request-email:${email}`, 5, 60 * 60_000),
     consumeRateLimit(`otp-request-ip:${ip}`, 30, 60 * 60_000),
   ]);
-  if (!emailAllowed || !ipAllowed) return;
+  if (!emailAllowed || !ipAllowed) throw new OtpRequestRateLimitError();
   const now = new Date();
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   const codeHash = hashCode(env.AUTH_SECRET, email, code);

@@ -157,9 +157,77 @@ async function resolveRegistration(input: z.infer<typeof scanInput>) {
     .lean<RegistrationRow>();
 }
 
+async function commitConfirmedScan(
+  scan: z.infer<typeof scanInput>,
+  actorId: string,
+  registration: RegistrationRow,
+) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const session = await mongoose.startSession();
+    try {
+      const outcome = await session.withTransaction(async () => {
+        const existing = await ScanAttempt.findOne({ clientScanId: scan.clientScanId })
+          .session(session).lean<{ result: string }>();
+        if (existing) return { result: existing.result };
+
+        const currentRegistration = await Registration.findOne({
+          _id: registration._id,
+          eventId: registration.eventId,
+          status: "confirmed",
+          qrToken: registration.qrToken,
+        }).session(session).lean();
+        let result: "accepted" | "duplicate" | "void" = "void";
+        let previous: { scannedAt: Date; gate: string } | null = null;
+        if (currentRegistration) {
+          previous = await Checkin.findOne({
+            registrationId: registration._id, eventId: registration.eventId,
+          }).session(session).lean<{ scannedAt: Date; gate: string }>();
+          const isEarlier = !previous || scan.scannedAt < previous.scannedAt;
+          const updated = await Registration.updateOne(
+            { _id: registration._id, status: "confirmed", qrToken: registration.qrToken },
+            { $set: { checkedInAt: previous && !isEarlier ? previous.scannedAt : scan.scannedAt } },
+            { session },
+          );
+          if (!updated.matchedCount) throw new Error("Registration changed during scan.");
+          if (isEarlier) {
+            await Checkin.updateOne(
+              { registrationId: registration._id, eventId: registration.eventId },
+              { $set: {
+                scannedAt: scan.scannedAt, gate: scan.gate, scannerId: actorId,
+                method: scan.method, deviceId: scan.deviceId,
+              } },
+              { upsert: true, session, runValidators: true },
+            );
+            result = "accepted";
+          } else {
+            result = "duplicate";
+          }
+        }
+        await ScanAttempt.create([{
+          clientScanId: scan.clientScanId, registrationId: registration._id,
+          eventId: scan.eventId, scannerId: actorId, scannedAt: scan.scannedAt,
+          gate: scan.gate, method: scan.method, result,
+        }], { session });
+        return { result, previous };
+      });
+      if (!outcome) throw new Error("Scan transaction did not complete.");
+      return outcome;
+    } catch (error) {
+      if (!(error && typeof error === "object" && "code" in error && error.code === 11000) || attempt === 2) {
+        throw error;
+      }
+    } finally {
+      await session.endSession();
+    }
+  }
+  throw new Error("Scan transaction retries exhausted.");
+}
+
 export async function syncScans(actor: AuthzUser, input: unknown) {
   const parsed = z.object({ scans: z.array(scanInput).min(1).max(100) }).safeParse(input);
   if (!parsed.success) throw new CheckinError("Invalid scan batch.", 400);
+  await connectDb();
+  await Promise.all([Checkin.init(), ScanAttempt.init()]);
   if (!await consumeRateLimit(`scan-sync:${actor.id}`, 30, 60_000))
     throw new CheckinError("Too many scan sync requests.", 429);
   const results = [];
@@ -193,47 +261,15 @@ export async function syncScans(actor: AuthzUser, input: unknown) {
       results.push({ clientScanId: scan.clientScanId, result: "void", ...(await scanDisplay(registration)) });
       continue;
     }
-    const checkin = await Checkin.findOne({ registrationId: registration._id, eventId: registration.eventId })
-      .lean<{ scannedAt: Date; gate: string }>();
-    if (!checkin) {
-      try {
-        await Checkin.create({
-          registrationId: registration._id,
-          eventId: registration.eventId,
-          scannerId: actor.id,
-          scannedAt: scan.scannedAt,
-          gate: scan.gate,
-          deviceId: scan.deviceId,
-          method: scan.method,
-        });
-        await Registration.updateOne({ _id: registration._id }, { $set: { checkedInAt: scan.scannedAt } });
-        await saveScanAttempt(scan, actor.id, "accepted", registration._id);
-        results.push({ clientScanId: scan.clientScanId, result: "accepted", ...(await scanDisplay(registration)) });
-        continue;
-      } catch (error) {
-        if ((error as { code?: number }).code !== 11000) throw error;
-      }
-    }
-    const current = checkin ?? await Checkin.findOne({ registrationId: registration._id, eventId: registration.eventId })
-      .lean<{ scannedAt: Date; gate: string }>();
-    if (current && scan.scannedAt < current.scannedAt) {
-      await Checkin.updateOne(
-        { registrationId: registration._id, eventId: registration.eventId },
-        { $set: { scannedAt: scan.scannedAt, gate: scan.gate, scannerId: actor.id, method: scan.method, deviceId: scan.deviceId } },
-      );
-      await Registration.updateOne({ _id: registration._id }, { $set: { checkedInAt: scan.scannedAt } });
-      await saveScanAttempt(scan, actor.id, "accepted", registration._id);
-      results.push({ clientScanId: scan.clientScanId, result: "accepted", ...(await scanDisplay(registration)) });
-    } else {
-      await saveScanAttempt(scan, actor.id, "duplicate", registration._id);
-      results.push({
-        clientScanId: scan.clientScanId,
-        result: "duplicate",
-        checkedInAt: current?.scannedAt.toISOString(),
-        gate: current?.gate,
-        ...(await scanDisplay(registration)),
-      });
-    }
+    const outcome = await commitConfirmedScan(scan, actor.id, registration);
+    results.push({
+      clientScanId: scan.clientScanId,
+      result: outcome.result,
+      ...(outcome.result === "duplicate" && outcome.previous ? {
+        checkedInAt: outcome.previous.scannedAt.toISOString(), gate: outcome.previous.gate,
+      } : {}),
+      ...(await scanDisplay(registration)),
+    });
   }
   return { results };
 }

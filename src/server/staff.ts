@@ -28,6 +28,7 @@ import { College } from "@/models/College";
 import { Counter } from "@/models/Counter";
 import { Event } from "@/models/Event";
 import { FestSettings } from "@/models/FestSettings";
+import { Fixture } from "@/models/Fixture";
 import { Order } from "@/models/Order";
 import { Payment } from "@/models/Payment";
 import { Refund } from "@/models/Refund";
@@ -708,6 +709,45 @@ export async function getCollegeDashboard(actor: AuthzUser) {
     pendingApproval,
     checkedInCount,
   };
+}
+
+export async function listCollegeFixtures(actor: AuthzUser) {
+  const collegeIds = getPocCollegeIds(actor).filter((collegeId) =>
+    can(actor, "registration:list", { collegeId }),
+  );
+  if (!collegeIds.length) throw new StaffError("A college POC grant is required.", 403);
+  await connectDb();
+  const events = await Event.find({ status: { $in: ["open", "closed"] } })
+    .select("title").lean<{ _id: mongoose.Types.ObjectId; title: string }[]>();
+  const eventNames = new Map(events.map((event) => [String(event._id), event.title]));
+  const rows = await Fixture.find({
+    eventId: { $in: events.map((event) => event._id) },
+    "sides.collegeId": { $in: collegeIds },
+  }).select("eventId round matchNo status slot.start sides.label sides.collegeId score.sides")
+    .sort({ "slot.start": 1, round: 1, matchNo: 1 })
+    .lean<{
+      _id: mongoose.Types.ObjectId;
+      eventId: mongoose.Types.ObjectId;
+      round: number;
+      matchNo: number;
+      status: string;
+      slot?: { start?: Date };
+      sides: { label: string; collegeId?: mongoose.Types.ObjectId }[];
+      score?: { sides?: number[] };
+    }[]>();
+  return rows.map((row) => ({
+    id: String(row._id),
+    event: eventNames.get(String(row.eventId)) ?? "Event",
+    round: row.round,
+    matchNo: row.matchNo,
+    status: row.status,
+    start: row.slot?.start?.toISOString(),
+    sides: row.sides.map((side) => ({
+      label: side.label,
+      ownCollege: side.collegeId ? collegeIds.includes(String(side.collegeId)) : false,
+    })),
+    scores: row.score?.sides ?? [],
+  }));
 }
 
 export async function listCollegeApprovalQueue(actor: AuthzUser) {

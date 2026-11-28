@@ -9,6 +9,7 @@ const CHROME_ASSETS = [
   "/icons/icon-512.png",
   "/icons/maskable-512.png",
   "/icons/apple-touch-icon.png",
+  "/maps/campus.svg",
 ];
 const revision = process.env.GIT_COMMIT_SHA ?? crypto.randomUUID();
 
@@ -58,7 +59,7 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(self), geolocation=(), microphone=(), payment=(self)" },
           { key: "X-Frame-Options", value: "DENY" },
-          ...(process.env.NODE_ENV === "production"
+          ...(process.env.NODE_ENV === "production" && process.env.CSP_REPORT_ONLY !== "true"
             ? [{ key: "Content-Security-Policy", value: csp }]
             : [{ key: "Content-Security-Policy-Report-Only", value: csp }]),
         ],

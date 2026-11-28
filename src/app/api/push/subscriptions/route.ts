@@ -4,6 +4,7 @@ import { z } from "zod";
 import { connectDb } from "@/lib/db";
 import { PushSubscription } from "@/models/PushSubscription";
 import { currentUser } from "@/server/current-user";
+import { badOrigin, sameOrigin } from "@/server/request-origin";
 
 const subscriptionSchema = z.object({
   endpoint: z.string().url().max(2048),
@@ -44,6 +45,7 @@ function isAllowedPushEndpoint(value: string) {
 }
 
 export async function POST(request: Request) {
+  if (!sameOrigin(request)) return badOrigin();
   const user = await currentUser();
   if (!user) return NextResponse.json({ error: "Sign in to enable notifications." }, { status: 401 });
   const parsed = subscriptionSchema.safeParse(await request.json().catch(() => null));
@@ -67,6 +69,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  if (!sameOrigin(request)) return badOrigin();
   const user = await currentUser();
   if (!user) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
   const parsed = z.object({ endpoint: z.string().url().max(2048) }).safeParse(await request.json().catch(() => null));

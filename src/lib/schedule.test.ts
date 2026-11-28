@@ -18,7 +18,7 @@ const event = (id: string, start: string, end: string): CatalogEvent =>
     regCloseAt: end,
     collegeApproval: false,
     eligibility: { colleges: [], programmes: [] },
-    slots: [{ start, end, venue: { id: "venue", name: "Venue", slug: "venue" } }],
+    slots: [{ start, end, venue: { id: "venue", name: "Venue", slug: "venue", kind: "ground" } }],
     rules: "",
     featured: false,
   }) as CatalogEvent;

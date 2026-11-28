@@ -1,11 +1,13 @@
 # Aarohan26 runbook
 
+> Draft: the workflows below require a staging rehearsal before use in production.
+
 ## Webhook failing
 
 1. Check the Razorpay dashboard delivery log and app 5xx metrics.
 2. Verify only the raw-body HMAC secret and event id are used.
 3. Re-deliver the event once. `/api/webhooks/razorpay` deduplicates event ids.
-4. If the order is paid but a registration is missing, run `/api/orders/<id>/reconcile` and inspect the audit trail.
+4. If the order is paid but a registration is missing, inspect the audit trail and use the protected cron reconciliation path. The `/api/orders/<id>/reconcile` route is restricted to the order owner.
 
 ## Captured payment has no registration
 
@@ -16,7 +18,7 @@
 ## Refund stuck
 
 1. Inspect the refund and webhook records.
-2. Retry only through the admin refund route, which is idempotent.
+2. Inspect the existing refund and gateway state before retrying. Do not create a second refund unless the payment owner has verified that it is safe.
 3. Ask the payment owner to verify the Razorpay refund status. Never mark it processed without a webhook or gateway confirmation.
 
 ## Revoke a role

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/server/email", () => ({ sendOtpEmail: vi.fn(async () => {}) }));
 import { sendOtpEmail } from "@/server/email";
-import { requestOtp, verifyOtp } from "@/server/otp";
+import { OtpRequestRateLimitError, requestOtp, verifyOtp } from "@/server/otp";
 import { OtpCode } from "@/models/OtpCode";
 
 const uri = process.env.MONGO_TEST_URI;
@@ -54,6 +54,14 @@ describe.runIf(Boolean(uri))("OTP with MongoDB", () => {
     await OtpCode.updateOne({ email }, { $set: { sentAt: new Date(Date.now() - 31_000) } });
     const calls = vi.mocked(sendOtpEmail).mock.calls.length;
     await requestOtp(email, ip);
+    expect(vi.mocked(sendOtpEmail).mock.calls).toHaveLength(calls);
+  });
+  it("reports an email request limit without sending an extra code", async () => {
+    const email = address();
+    const ip = randomUUID();
+    for (let i = 0; i < 5; i++) await requestOtp(email, ip);
+    const calls = vi.mocked(sendOtpEmail).mock.calls.length;
+    await expect(requestOtp(email, ip)).rejects.toBeInstanceOf(OtpRequestRateLimitError);
     expect(vi.mocked(sendOtpEmail).mock.calls).toHaveLength(calls);
   });
 });

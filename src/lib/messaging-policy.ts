@@ -1,7 +1,9 @@
+import { getPocCollegeIds, type Grant } from "./authz";
+
 export type AudienceIdentity = {
   id: string;
   collegeId?: string;
-  roles: { role: string; collegeId?: string }[];
+  roles: Grant[];
   deleted?: boolean;
 };
 
@@ -16,7 +18,7 @@ export function resolveCollegeAudience(
       .filter((user) => !user.deleted)
       .filter((user) =>
         (user.collegeId && targets.has(user.collegeId)) ||
-        user.roles.some((grant) => grant.role === "college_poc" && grant.collegeId && targets.has(grant.collegeId)),
+        getPocCollegeIds(user).some((collegeId) => targets.has(collegeId)),
       )
       .map((user) => user.id),
   )];

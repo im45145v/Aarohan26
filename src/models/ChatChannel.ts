@@ -14,4 +14,8 @@ const schema = new Schema(
 );
 schema.index({ kind: 1, eventId: 1 });
 schema.index({ kind: 1, teamId: 1 });
+schema.index(
+  { kind: 1 },
+  { unique: true, partialFilterExpression: { kind: { $in: ["announcements", "poc"] } } },
+);
 export const ChatChannel = models.ChatChannel || model("ChatChannel", schema);

@@ -29,6 +29,7 @@ export type CatalogVenue = {
   id: string;
   name: string;
   slug: string;
+  kind: string;
   notes?: string;
   mapPoint?: { x: number; y: number };
 };
@@ -60,6 +61,7 @@ type RawVenue = {
   _id: Types.ObjectId;
   name: string;
   slug: string;
+  kind: string;
   notes?: string;
   mapPoint?: { x: number; y: number };
 };
@@ -108,6 +110,7 @@ export async function listVenues(): Promise<CatalogVenue[]> {
     id: String(row._id),
     name: row.name,
     slug: row.slug,
+    kind: row.kind,
     notes: row.notes,
     mapPoint: row.mapPoint,
   }));

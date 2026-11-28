@@ -36,12 +36,12 @@ const refundInputSchema = z.object({
 async function transaction<T>(work: (session: ClientSession) => Promise<T>): Promise<T> {
   const session = await mongoose.startSession();
   try {
-    let result: T | undefined;
+    const outcome: { completed?: { value: T } } = {};
     await session.withTransaction(async () => {
-      result = await work(session);
+      outcome.completed = { value: await work(session) };
     });
-    if (result === undefined) throw new Error("Payment transaction did not complete.");
-    return result;
+    if (!outcome.completed) throw new Error("Payment transaction did not complete.");
+    return outcome.completed.value;
   } finally {
     await session.endSession();
   }
@@ -341,6 +341,7 @@ async function applyCapturedInTransaction(
       { $set: { status: "paid", paidAt: getNow(), receiptNo } },
       { session },
     );
+    await reserveAutomaticRefund(String(order._id), session);
     return { matched: true, needsAutomaticRefund: true, orderId: String(order._id) };
   }
   let hold = await findHold(order).session(session).lean();
@@ -353,6 +354,7 @@ async function applyCapturedInTransaction(
       { $set: { status: "paid", paidAt: getNow(), receiptNo } },
       { session },
     );
+    await reserveAutomaticRefund(String(order._id), session);
     return { matched: true, needsAutomaticRefund: true, orderId: String(order._id) };
   }
   hold = await findHold(order).session(session).lean();
@@ -513,7 +515,7 @@ async function applyRefundInTransaction(
     .lean();
   if (status === "refunded") {
     if (order.teamId && registrations.some((registration) => registration.status === "pending_payment")) {
-      await Team.updateOne(
+      const cancelled = await Team.updateOne(
         { _id: order.teamId, status: "submitted" },
         { $set: { status: "cancelled" } },
         { session },
@@ -523,6 +525,17 @@ async function applyRefundInTransaction(
         { $set: { status: "cancelled" }, $unset: { qrToken: 1, shortCode: 1 } },
         { session },
       );
+      if (cancelled.modifiedCount) {
+        const otherOrders = await Order.find({
+          teamId: order.teamId, status: "paid", _id: { $ne: order._id },
+        }).select("_id").session(session).lean();
+        for (const otherOrder of otherOrders) {
+          await reserveAutomaticRefund(
+            String(otherOrder._id), session,
+            "The split-payment team was dissolved after a member refund.",
+          );
+        }
+      }
     }
     await releaseCapacityForRefund(order, registrations, session);
     for (const registration of registrations) {
@@ -595,6 +608,7 @@ export async function expireSeatHolds(): Promise<{ expired: number; refundsQueue
         .session(session)
         .lean();
       const paidOrders = orders.filter((order) => order.status === "paid");
+      for (const order of paidOrders) await reserveAutomaticRefund(String(order._id), session);
       if (hold.teamId) {
         const team = await Team.findById(hold.teamId).session(session).lean();
         const registrations = await Registration.find({ teamId: hold.teamId }).session(session).lean();
@@ -688,6 +702,8 @@ export async function reconcilePendingOrders(): Promise<{
   failed: number;
   refundsRetried: number;
   missingRegistrations: number;
+  lookupErrors: number;
+  refundErrors: number;
 }> {
   await connectDb();
   const cutoff = new Date(getNow().getTime() - 10 * 60_000);
@@ -701,6 +717,7 @@ export async function reconcilePendingOrders(): Promise<{
     .lean();
   let captured = 0;
   let failed = 0;
+  let lookupErrors = 0;
   for (const order of pending) {
     try {
       const payments = await razorpayGateway.fetchPaymentStatus(order.gatewayOrderId!);
@@ -716,7 +733,7 @@ export async function reconcilePendingOrders(): Promise<{
         }
       }
     } catch {
-      // The next scheduled run retries; avoid putting gateway responses or customer data in logs.
+      lookupErrors++;
     }
   }
   const paidWithoutRegistrations = await Order.aggregate([
@@ -744,14 +761,19 @@ export async function reconcilePendingOrders(): Promise<{
     .select("orderId amountPaise reason idempotencyKey requestedBy")
     .limit(50)
     .lean();
+  let refundErrors = 0;
   for (const refund of pendingRefunds) {
-    await refundOrder({
-      orderId: String(refund.orderId),
-      amountPaise: refund.amountPaise,
-      reason: refund.reason,
-      idempotencyKey: refund.idempotencyKey,
-      actorId: String(refund.requestedBy),
-    }).catch(() => undefined);
+    try {
+      await refundOrder({
+        orderId: String(refund.orderId),
+        amountPaise: refund.amountPaise,
+        reason: refund.reason,
+        idempotencyKey: refund.idempotencyKey,
+        actorId: String(refund.requestedBy),
+      });
+    } catch {
+      refundErrors++;
+    }
   }
   const unsent = await Order.find({
     status: { $in: ["paid", "partially_refunded", "refunded"] },
@@ -761,12 +783,17 @@ export async function reconcilePendingOrders(): Promise<{
     .limit(50)
     .lean();
   for (const order of unsent) await deliverReceipt(String(order._id));
+  if (lookupErrors || refundErrors || missingRegistrations) {
+    console.error(JSON.stringify({ event: "payment_reconciliation_incomplete", lookupErrors, refundErrors, missingRegistrations }));
+  }
   return {
     checked: pending.length,
     captured,
     failed,
     refundsRetried: pendingRefunds.length,
     missingRegistrations,
+    lookupErrors,
+    refundErrors,
   };
 }
 
@@ -787,7 +814,107 @@ async function createAutomaticRefund(
       automatic: true,
     },
     true,
-  ).catch(() => undefined);
+  ).catch(() => {
+    console.error(JSON.stringify({ event: "automatic_refund_dispatch_failed" }));
+  });
+}
+
+async function reserveAutomaticRefund(
+  orderId: string,
+  session: ClientSession,
+  reason = "Payment received after the seat hold expired; seat was unavailable.",
+) {
+  const payment = await Payment.findOne({ orderId, status: "captured" })
+    .sort({ createdAt: -1 }).session(session).lean();
+  const order = await Order.findById(orderId).session(session).lean();
+  if (!payment || !order) throw new Error("Captured payment for automatic refund is missing.");
+  const remaining = order.totalPaise - (order.amountRefundedPaise ?? 0) - (order.amountRefundPendingPaise ?? 0);
+  if (remaining <= 0) return;
+  await reserveRefund({
+    orderId,
+    reason,
+    idempotencyKey: `late-${String(payment._id).replaceAll("-", "")}`.slice(0, 64),
+    actorId: String(order.userId),
+  }, true, session);
+}
+
+async function reserveRefund(
+  input: z.infer<typeof refundInputSchema>,
+  internal: boolean,
+  session: ClientSession,
+) {
+  const order = await Order.findById(input.orderId).session(session).lean();
+  if (!order || !["paid", "partially_refunded"].includes(order.status))
+    throw new Error("Only captured payments can be refunded.");
+  const prior = await Refund.findOne({ idempotencyKey: input.idempotencyKey })
+    .session(session)
+    .lean();
+  if (prior) {
+    if (String(prior.orderId) !== String(order._id))
+      throw new Error("This refund key was used for another order.");
+    if (input.amountPaise !== undefined && prior.amountPaise !== input.amountPaise)
+      throw new Error("This refund key was used for another request.");
+    return { refundId: prior._id, amountPaise: prior.amountPaise, status: prior.status };
+  }
+  const payment = await Payment.findOne({ orderId: order._id, status: "captured" })
+    .sort({ createdAt: 1 })
+    .session(session)
+    .lean();
+  if (!payment) throw new Error("No captured payment is available for refund.");
+  const remaining =
+    order.totalPaise - (order.amountRefundedPaise ?? 0) - (order.amountRefundPendingPaise ?? 0);
+  const amountPaise = input.amountPaise ?? remaining;
+  if (!Number.isSafeInteger(amountPaise) || amountPaise < 1 || amountPaise > remaining)
+    throw new Error("Refund amount exceeds the captured, unrefunded balance.");
+  const reserved = await Order.updateOne(
+    {
+      _id: order._id,
+      status: { $in: ["paid", "partially_refunded"] },
+      $expr: {
+        $lte: [
+          {
+            $add: [
+              { $ifNull: ["$amountRefundedPaise", 0] },
+              { $ifNull: ["$amountRefundPendingPaise", 0] },
+              amountPaise,
+            ],
+          },
+          "$totalPaise",
+        ],
+      },
+    },
+    { $inc: { amountRefundPendingPaise: amountPaise } },
+    { session },
+  );
+  if (!reserved.modifiedCount) throw new Error("Refund balance changed. Refresh and try again.");
+  const [created] = await Refund.create(
+    [
+      {
+        paymentId: payment._id,
+        orderId: order._id,
+        amountPaise,
+        reason: input.reason,
+        status: "pending",
+        idempotencyKey: input.idempotencyKey,
+        requestedBy: input.actorId,
+        gatewayReceipt: `rf_${String(order._id).slice(-8)}_${randomBytes(8).toString("hex")}`,
+      },
+    ],
+    { session },
+  );
+  await AuditLog.create(
+    [
+      {
+        actorId: input.actorId,
+        action: internal ? "refund:auto-requested" : "refund:requested",
+        entityType: "Order",
+        entityId: order._id,
+        after: { refundId: created._id, amountPaise, reason: input.reason },
+      },
+    ],
+    { session },
+  );
+  return { refundId: created._id, amountPaise, status: created.status };
 }
 
 export async function refundOrder(
@@ -797,83 +924,7 @@ export async function refundOrder(
   const parsed = refundInputSchema.safeParse(input);
   if (!parsed.success) throw new Error("Invalid refund request.");
   await connectDb();
-  const record = await transaction(async (session) => {
-    const order = await Order.findById(parsed.data.orderId).session(session).lean();
-    if (!order || !["paid", "partially_refunded"].includes(order.status))
-      throw new Error("Only captured payments can be refunded.");
-    const prior = await Refund.findOne({ idempotencyKey: parsed.data.idempotencyKey })
-      .session(session)
-      .lean();
-    if (prior) {
-      if (String(prior.orderId) !== String(order._id))
-        throw new Error("This refund key was used for another order.");
-      if (parsed.data.amountPaise !== undefined && prior.amountPaise !== parsed.data.amountPaise)
-        throw new Error("This refund key was used for another request.");
-      return { refundId: prior._id, amountPaise: prior.amountPaise, status: prior.status };
-    }
-    const payment = await Payment.findOne({ orderId: order._id, status: "captured" })
-      .sort({ createdAt: 1 })
-      .session(session)
-      .lean();
-    if (!payment) throw new Error("No captured payment is available for refund.");
-    const remaining =
-      order.totalPaise -
-      (order.amountRefundedPaise ?? 0) -
-      (order.amountRefundPendingPaise ?? 0);
-    const amountPaise = parsed.data.amountPaise ?? remaining;
-    if (!Number.isSafeInteger(amountPaise) || amountPaise < 1 || amountPaise > remaining)
-      throw new Error("Refund amount exceeds the captured, unrefunded balance.");
-    const reserved = await Order.updateOne(
-      {
-        _id: order._id,
-        status: { $in: ["paid", "partially_refunded"] },
-        $expr: {
-          $lte: [
-            {
-              $add: [
-                { $ifNull: ["$amountRefundedPaise", 0] },
-                { $ifNull: ["$amountRefundPendingPaise", 0] },
-                amountPaise,
-              ],
-            },
-            "$totalPaise",
-          ],
-        },
-      },
-      { $inc: { amountRefundPendingPaise: amountPaise } },
-      { session },
-    );
-    if (!reserved.modifiedCount)
-      throw new Error("Refund balance changed. Refresh and try again.");
-    const [created] = await Refund.create(
-      [
-        {
-          paymentId: payment._id,
-          orderId: order._id,
-          amountPaise,
-          reason: parsed.data.reason,
-          status: "pending",
-          idempotencyKey: parsed.data.idempotencyKey,
-          requestedBy: parsed.data.actorId,
-          gatewayReceipt: `rf_${String(order._id).slice(-8)}_${randomBytes(8).toString("hex")}`,
-        },
-      ],
-      { session },
-    );
-    await AuditLog.create(
-      [
-        {
-          actorId: parsed.data.actorId,
-          action: internal ? "refund:auto-requested" : "refund:requested",
-          entityType: "Order",
-          entityId: order._id,
-          after: { refundId: created._id, amountPaise, reason: parsed.data.reason },
-        },
-      ],
-      { session },
-    );
-    return { refundId: created._id, amountPaise, status: created.status };
-  });
+  const record = await transaction((session) => reserveRefund(parsed.data, internal, session));
   if (record.status === "processed" || record.status === "failed")
     return { id: String(record.refundId), status: record.status, amountPaise: record.amountPaise };
 

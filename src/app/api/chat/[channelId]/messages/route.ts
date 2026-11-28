@@ -5,7 +5,8 @@ import { connectDb } from "@/lib/db";
 import { ChatMessage } from "@/models/ChatMessage";
 import { User } from "@/models/User";
 import { currentUser } from "@/server/current-user";
-import { getReadableChannel, postChatMessage } from "@/server/messaging";
+import { ChatRateLimitError, getReadableChannel, postChatMessage } from "@/server/messaging";
+import { badOrigin, sameOrigin } from "@/server/request-origin";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +51,7 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ channelId: string }> },
 ) {
+  if (!sameOrigin(request)) return badOrigin();
   const user = await currentUser();
   if (!user) return NextResponse.json({ error: "Sign in to send a message." }, { status: 401 });
   const { channelId } = await params;
@@ -64,6 +66,10 @@ export async function POST(
     return NextResponse.json(message, { status: 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not send this message.";
-    return NextResponse.json({ error: message }, { status: message.includes("quickly") ? 429 : 403 });
+    const limited = error instanceof ChatRateLimitError;
+    return NextResponse.json({ error: message }, {
+      status: limited ? 429 : 403,
+      ...(limited ? { headers: { "Retry-After": "10" } } : {}),
+    });
   }
 }

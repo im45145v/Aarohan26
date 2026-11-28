@@ -5,6 +5,7 @@ import {
   type PrecacheEntry,
   type SerwistGlobalConfig,
 } from "serwist";
+import { localNotificationUrl } from "../lib/local-url";
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -70,10 +71,7 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const candidate = event.notification.data?.link;
-  const url = typeof candidate === "string" && candidate.startsWith("/")
-    ? new URL(candidate, self.location.origin)
-    : new URL("/inbox", self.location.origin);
+  const url = localNotificationUrl(event.notification.data?.link, self.location.origin);
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (clients) => {
       const existing = clients.find((client) => new URL(client.url).origin === self.location.origin);

@@ -8,6 +8,8 @@ import { getMyRegistrations } from "@/server/my-registrations";
 import { listEvents } from "@/server/events";
 import { liveAndNext } from "@/lib/schedule";
 import { listNotifications } from "@/server/messaging";
+import { getHomeScores } from "@/server/home-scores";
+import { formatEventDateTime } from "@/lib/time";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { CalendarClock, MapPin } from "lucide-react";
@@ -32,6 +34,8 @@ export default async function HomePage({
   const mine = user ? await getMyRegistrations(user.id) : { registrations: [], invitations: [] };
   const inbox = user ? await listNotifications(user.id) : [];
   const live = liveAndNext(events, now);
+  const highlights = await getHomeScores(phase, events.map((event) => event.id), mine.registrations);
+  const eventNames = new Map(events.map((event) => [event.id, event.title]));
   const mineEvents = mine.registrations
     .filter((registration) => registration.status !== "cancelled")
     .map((registration) => events.find((event) => event.slug === registration.slug))
@@ -46,6 +50,23 @@ export default async function HomePage({
         window={getFestWindow()}
         allowMockNow={env.ALLOW_MOCK_NOW}
       />
+      {phase !== "teaser" && <section className="rounded-card space-y-3 border border-hairline bg-surface p-4">
+        <h2 className="font-bold">{phase === "pre" ? "Your fixtures" : phase === "live" ? "Live scores" : "Results"}</h2>
+        {highlights.fixtures.length ? highlights.fixtures.map((fixture) => <article key={fixture.id} className="border-b border-hairline pb-2 last:border-0">
+          <p className="text-muted text-sm">{eventNames.get(fixture.eventId) ?? "Event"} · {fixture.status}</p>
+          <p className="font-semibold">{fixture.sides[0] ?? "TBD"} {fixture.scores.length >= 2 ? `${fixture.scores[0]} : ${fixture.scores[1]}` : "vs"} {fixture.sides[1] ?? "TBD"}</p>
+          {fixture.start && <p className="text-muted text-sm">{formatEventDateTime(fixture.start)}</p>}
+        </article>) : <p className="text-muted text-sm">{phase === "pre" ? "No fixtures for your confirmed entries yet." : phase === "live" ? "No live matches right now." : "No results have been published yet."}</p>}
+        <Link href="/scores" className="text-accent inline-flex min-h-11 items-center text-sm font-bold">View scores →</Link>
+        {phase !== "pre" && <>
+          <h3 className="font-bold">Medal tally</h3>
+          {highlights.tally.length ? <ol className="space-y-1 text-sm">
+            {highlights.tally.map((row) => <li key={row.collegeId}>{row.name} · {row.gold} gold · {row.silver} silver · {row.bronze} bronze</li>)}
+          </ol> : <p className="text-muted text-sm">No medals have been published yet.</p>}
+          <Link href="/scores?view=medals" className="text-accent inline-flex min-h-11 items-center text-sm font-bold">View medal tally →</Link>
+          {phase === "post" && <p className="text-muted text-sm">Certificate issuance is not available yet.</p>}
+        </>}
+      </section>}
       <InstallNudge />
       {inbox[0] && (
         <Link href="/inbox" className="rounded-card bg-surface border-hairline block border p-4">
@@ -75,7 +96,7 @@ export default async function HomePage({
       )}
       {phase === "live" && (
         <section className="rounded-card bg-surface space-y-3 border p-4">
-          <h2 className="font-bold">Live now</h2>
+          <h2 className="font-bold">Events on the schedule now</h2>
           {live.live.length ? (
             live.live.map((event) => (
               <Link key={event.id} href={`/events/${event.slug}`} className="block">
@@ -101,14 +122,6 @@ export default async function HomePage({
               </Button>
             </div>
           )}
-        </section>
-      )}
-      {phase === "post" && (
-        <section className="rounded-card bg-surface border p-4">
-          <h2 className="font-bold">Post-event</h2>
-          <p className="text-muted mt-1 text-sm">
-            Final results and certificates will appear here when published.
-          </p>
         </section>
       )}
     </div>

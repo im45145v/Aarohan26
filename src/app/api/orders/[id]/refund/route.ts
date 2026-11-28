@@ -3,8 +3,10 @@ import { NextResponse } from "next/server";
 import { can } from "@/lib/authz";
 import { currentUser } from "@/server/current-user";
 import { refundOrder } from "@/server/payments/settlement";
+import { badOrigin, sameOrigin } from "@/server/request-origin";
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
+  if (!sameOrigin(request)) return badOrigin();
   const user = await currentUser();
   if (!user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
   if (!can(user, "refund:create")) return NextResponse.json({ error: "Forbidden." }, { status: 403 });

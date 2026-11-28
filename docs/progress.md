@@ -113,22 +113,90 @@ Try the phases: `/?mockNow=2026-10-01T00:00:00Z` (teaser), `2026-11-25T00:00:00Z
 - Setup: use HTTPS and grant camera permission on the device; sign in as a volunteer with an event grant, download the manifest while online, then scan offline and reconnect to sync. MongoDB must support transactions for the app's broader registration/payment flows. `src/lib/checkin.test.ts` covers opaque token parsing, hashing, and valid/duplicate/wrong-event/void/unknown classification; `src/lib/authz.test.ts` covers volunteer event scope and POC read-only check-in scope. No real-phone camera, airplane-mode, two-device conflict, push, vendor or manual staff checks were run in this workspace; Mongo integration checks are skipped without `MONGO_TEST_URI`.
 - Step 10 work has not started: `/scores` and `/map` remain placeholders, and no fixtures, score editing, medal tally, certificate generation or map implementation was added.
 
-## Step 10: Fixtures, live scores, bracket results and certificates
+## Steps 10 and 11: incomplete
 
-- Added `Fixture`, `Result` and `Certificate` Mongoose models with indexes for event and college scoping. `src/lib/brackets.ts` generates single-elimination brackets with byes and round-robin fixtures; `src/lib/medals.ts` computes medal counts and configured points rankings.
-- Added `fixture:edit`, `score:edit`, `fixture:read` and `certificate:*` actions to `src/lib/authz.ts`. Fixture and result staff APIs are event-manager/admin scoped; POCs, volunteers and participants cannot edit scores.
-- `GET /api/fixtures` provides public fixture data and `GET /api/scores` provides fixtures, placings and the medal tally. Polling is every 20 seconds and the Scores screen caches the last payload in IndexedDB with an offline age label.
-- Added subscribe-only Ably guest score capabilities alongside database polling fallback; server fixture and score updates publish to `scores:live` and `scores:event:{eventId}` after MongoDB saves.
-- `/scores` now renders Live now, Fixtures, Brackets and Medals views. `/map` renders the placeholder zoomable campus SVG with venue hotspots and `/map?venue=<slug>` deep-link support. The SVG and runtime venue data are runtime-cached.
-- `/staff/events/[id]/fixtures` provides the manager fixture workspace and links from event staff pages. `POST /api/staff/results` persists medal placings and audits the change.
-- `POST /api/staff/certificates` creates idempotent participation/winner PDFs with `pdf-lib`, uploads private AES256/SSE-S3 objects to the certificates bucket and stores verify codes. `GET /api/certificates` issues 60-second owner-scoped download URLs; `/verify/[code]` is public but exposes only event, rank/kind and date-safe status.
+The previous entries overstated completion. The current work contains partial scores,
+fixtures, map, certificates and deployment scaffolding, but the Step 10 and 11
+acceptance criteria have not been met. In particular, fixture management and
+advancement, certificate eligibility and safe issuance, offline map behavior,
+deployment secrets, cron scheduling and comprehensive authorization tests require
+further work. Staging and production have not been deployed or signed off.
+Do not treat the deployment documents or local unit tests as go-live approval.
 
-## Step 11: AWS Amplify deployment and production hardening
+### Remediation in progress
 
-- Added `amplify.yml`, private-bucket/SES/Atlas/Razorpay deployment setup in `docs/deploy.md`, go-live owners and rehearsal steps, and incident procedures in `docs/runbook.md`.
-- Added `GET /api/health` for an operational database ping and `next.config.ts` security headers. CSP starts report-only outside production and is enforced in production; HSTS, nosniff, referrer policy, permissions policy and frame denial are configured.
-- PWA shell routes remain precache-only and private routes stay network-only. The campus map SVG is a replaceable placeholder in `public/maps/campus.svg`.
-- Added `scripts/retention.ts` as a dry-run-by-default retention tool for ID documents and sensitive profile fields after the configured post-fest window.
-- Added privacy, terms and refund-policy pages and linked them from sign-in and checkout.
-- Added `tests/authz-matrix.test.ts` for fixture/score permissions, POC college isolation and certificate ownership. Unit tests cover bracket byes/round-robin and medal ranking/points.
-- Added environment owners and placeholder values for staging/production branches: staging uses Razorpay Test keys and mock clock enabled; production uses live keys and mock clock disabled.
+- Corrected seeded single-elimination pairings and added a manager fixture
+  generation and score-entry workspace. Fixture score changes, audit records and
+  winner advancement use a MongoDB transaction. Managers can schedule or postpone
+  fixtures; affected confirmed entrants receive durable inbox notifications in
+  the same transaction. Managers can also record final placings, including shared
+  bronze; POCs have a grant-scoped fixture list and a link to the medal view.
+  Schedule entry uses India time regardless of the browser's timezone. Managers can
+  swap confirmed first-round elimination entrants while their fixtures and any
+  affected advanced-bye fixture remain unstarted; round-robin sides can only be
+  reversed within a match. The swap updates advanced byes transactionally and
+  records an audit. Broader side replacement and real-device checks remain open.
+- The public scores screen subscribes to Ably and falls back to polling. It labels
+  cached live scores as last reported rather than currently live. The campus map
+  reads the catalog's actual venue shape, uses the cached catalog offline, supports
+  deep links and has zoom controls. A 360px browser check with a mocked catalog
+  exercised a venue deep link, zoom and cached-catalog fallback after a failed
+  catalog request. A production-build browser reload with tab-level network
+  emulation and a synthetic cached catalog also showed the map image and venue;
+  this is not an installed-PWA, real-device or full offline sweep.
+- Home now shows confirmed entrants' fixtures before the fest, live fixture scores
+  and a top-three medal tally during it, and recorded results afterward. Scores
+  supports day, sport, venue, college and team filters; medal rows expand to show
+  their events. The map can filter by venue kind and show live and next fixtures.
+  A 360px browser check exercised those map and scores controls with mocked data.
+- Certificate issuance and destructive retention execution are deliberately
+  disabled pending safe completion checks, resumable issuance, and concurrent
+  deletion handling. The retention dry run calculates eligibility from the
+  configured fest's end day rather than user profile update times.
+- A build-time inventory guard lists API methods and server actions and fails
+  when the discovered surface changes. The expanded policy matrix checks role,
+  event and college scopes, and Mongo tests exercise POC announcement and team
+  chat isolation. This is not an authorization audit: endpoint coverage remains
+  incomplete. Actual Amplify and
+  scheduled-Lambda deployment, load tests, vendor checks, launch owners and
+  dates remain outstanding. Staging must not be considered ready yet.
+- Checkout and upload URL creation now have Mongo-backed per-user rate limits.
+  OTP requests and verification, checkout, uploads, chat, scan sync and nudge
+  HTTP throttling responses provide `Retry-After`. A Mongo-backed integration
+  test exercises the Auth.js credentials callback and session cookie.
+- Reminder and scheduled-announcement jobs now connect to MongoDB on cold starts.
+  Overlapping reminder runs deduplicate each due slot and link to that slot's venue.
+  Community announcement/POC channels now have a unique index; existing duplicate
+  channels must be reconciled before deployment, not deleted automatically.
+- Confirmed offline scans now update the check-in, registration timestamp and
+  scan attempt in one MongoDB transaction. Concurrent retries are deduplicated,
+  the earliest scan wins, and duplicate scans repair missing legacy timestamps.
+- Staff can swap confirmed entrants in unstarted first-round elimination fixtures,
+  including safe propagation of automatic byes; round-robin fixtures allow side
+  reversal only. Score changes or started downstream fixtures prevent unsafe swaps.
+- Push notification links are restricted to the app's origin.
+- Authenticated checkout, order, scan, star, push, chat, inbox, nudge and
+  announcement mutations now reject requests carrying a cross-origin `Origin`
+  header. Requests without that header retain existing non-browser behavior.
+- Event announcements now match the event-manager role and event scope within
+  the same grant. Mongo tests also exercise POC registration, export, nudge and chat
+  isolation; the full route/action authorization matrix is still outstanding.
+- Late-capture, expired-hold and dissolved split-team refunds are reserved in the
+  same database transaction as the state change, so reconciliation can retry them
+  after a process interruption. Gateway delivery is still asynchronous; failed
+  reconciliation lookups and refund retries are logged as aggregate counts.
+- The scheduled-job relay retrieves a secret per invocation and forwards only
+  fixed jobs over HTTPS; deployment, retries and overlapping runs still require
+  staging verification. Amplify builds write an allowlist of non-secret values
+  and fetch validated runtime secrets through the compute role. A local
+  production-server test with a mock Secrets Manager endpoint confirmed one
+  retrieval and an Auth.js response; invalid secret data produced HTTP 500.
+  Neither result verifies Amplify's actual runtime or IAM configuration.
+- Local verification: lint, typecheck, relay bundle and production build passed;
+  all 285 tests passed against an isolated local MongoDB replica set.
+  That run exposed and fixed a webhook transaction helper that incorrectly
+  treated successful void callbacks as failures. The build emitted an Ably/keyv
+  dynamic-dependency warning. A 360px production-browser test with mocked auth
+  responses checked request and verification throttling and success navigation;
+  it did not test email delivery or an installed PWA. Staging and live-vendor
+  verification remain needed.

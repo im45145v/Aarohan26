@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAdmin, can } from "@/lib/authz";
+import { getEventManagerEventIds, isAdmin, can } from "@/lib/authz";
 import { connectDb } from "@/lib/db";
 import { ChatChannel } from "@/models/ChatChannel";
 import { ChatMessage } from "@/models/ChatMessage";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const actor = await currentUser();
   if (!actor) return NextResponse.json({ error: "Sign in required." }, { status: 401 });
-  if (!isAdmin(actor) && !actor.roles.some((grant) => grant.role === "event_manager"))
+  if (!isAdmin(actor) && !getEventManagerEventIds(actor).length)
     return NextResponse.json({ error: "Not allowed." }, { status: 403 });
   await connectDb();
   const reports = await ChatReport.find({ status: "open" }).sort({ createdAt: -1 }).limit(100).lean();

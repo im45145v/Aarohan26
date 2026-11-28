@@ -26,9 +26,11 @@ import { Payment } from "@/models/Payment";
 import { Registration } from "@/models/Registration";
 import { Refund } from "@/models/Refund";
 import { SeatHold } from "@/models/SeatHold";
+import { Team } from "@/models/Team";
 import { User } from "@/models/User";
+import { sendReceiptEmail } from "@/server/email";
 import { createCheckout } from "./checkout";
-import { processRazorpayWebhook, refundOrder } from "./settlement";
+import { expireSeatHolds, processRazorpayWebhook, reconcilePendingOrders, refundOrder } from "./settlement";
 
 const uri = process.env.MONGO_TEST_URI;
 describe.runIf(Boolean(uri))("payments with MongoDB", () => {
@@ -159,6 +161,7 @@ describe.runIf(Boolean(uri))("payments with MongoDB", () => {
       collegeId,
       status: "pending_payment",
     });
+
     const checkout = await createCheckout(actor(user._id), {
       registrationId: String(registration._id),
       idempotencyKey: randomUUID(),
@@ -205,6 +208,81 @@ describe.runIf(Boolean(uri))("payments with MongoDB", () => {
     expect((await Payment.findOne({ orderId: checkout.orderId }).lean())?.status).toBe("captured");
   });
 
+  it("durably reserves a late-payment refund before sending the receipt", async () => {
+    const event = await Event.create(newEvent());
+    const user = await newUser(20);
+    const registration = await Registration.create({
+      userId: user._id, eventId: event._id, collegeId, status: "pending_payment",
+    });
+    const checkout = await createCheckout(actor(user._id), {
+      registrationId: String(registration._id), idempotencyKey: randomUUID(),
+    });
+    await SeatHold.updateOne({ registrationId: registration._id }, { $set: { status: "released" } });
+    await Event.updateOne({ _id: event._id }, { $set: { heldCount: 0, confirmedCount: 1 } });
+    let reservationSeenBeforeReceipt = false;
+    vi.mocked(sendReceiptEmail).mockImplementationOnce(async () => {
+      reservationSeenBeforeReceipt = Boolean(await Refund.exists({ orderId: checkout.orderId, status: "pending" }));
+    });
+    await processRazorpayWebhook(`evt_${randomUUID()}`, {
+      event: "payment.captured",
+      payload: { payment: { entity: {
+        id: `pay_${randomUUID()}`, order_id: checkout.gatewayOrderId!,
+        amount: checkout.amountPaise, currency: "INR", status: "captured", captured: true,
+      } } },
+    });
+    expect(reservationSeenBeforeReceipt).toBe(true);
+    expect(await Refund.countDocuments({ orderId: checkout.orderId })).toBe(1);
+    expect((await Order.findById(checkout.orderId).lean())?.amountRefundPendingPaise).toBe(checkout.amountPaise);
+  });
+
+  it("keeps an expired paid hold active if its refund reservation fails", async () => {
+    const event = await Event.create(newEvent({ heldCount: 1 }));
+    const user = await newUser(21);
+    const order = await Order.create({
+      userId: user._id, idempotencyKey: randomUUID(), requestFingerprint: "hold-refund-test",
+      lines: [{ eventId: event._id, eventTitle: "Test", amountPaise: 25000, description: "Test" }],
+      totalPaise: 25000, status: "paid", gateway: "razorpay",
+    });
+    await Payment.create({
+      orderId: order._id, gatewayPaymentId: `pay_${randomUUID()}`, amountPaise: 25000,
+      currency: "INR", status: "captured",
+    });
+    const hold = await SeatHold.create({
+      eventId: event._id, count: 1, orderIds: [order._id], expiresAt: new Date(Date.now() - 60_000),
+      status: "active",
+    });
+    const create = vi.spyOn(Refund, "create").mockRejectedValueOnce(new Error("Reservation unavailable"));
+    try {
+      await expect(expireSeatHolds()).rejects.toThrow("Reservation unavailable");
+      expect((await SeatHold.findById(hold._id).lean())?.status).toBe("active");
+      expect((await Order.findById(order._id).lean())?.amountRefundPendingPaise).toBe(0);
+    } finally {
+      create.mockRestore();
+    }
+    await expireSeatHolds();
+    expect((await SeatHold.findById(hold._id).lean())?.status).toBe("released");
+    expect(await Refund.countDocuments({ orderId: order._id })).toBe(1);
+  });
+
+  it("surfaces gateway failures during reconciliation without logging customer data", async () => {
+    const user = await newUser(24);
+    await Order.create({
+      userId: user._id, idempotencyKey: randomUUID(), requestFingerprint: "reconcile-test",
+      lines: [], totalPaise: 25000, status: "awaiting_payment", gateway: "razorpay",
+      gatewayOrderId: `order_${randomUUID()}`, createdAt: new Date(Date.now() - 15 * 60_000),
+    });
+    gateway.fetchPaymentStatus.mockRejectedValueOnce(new Error("sensitive gateway response"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const result = await reconcilePendingOrders();
+      expect(result.lookupErrors).toBe(1);
+      expect(log).toHaveBeenCalledWith(expect.stringContaining('"event":"payment_reconciliation_incomplete"'));
+      expect(JSON.stringify(log.mock.calls)).not.toContain("sensitive gateway response");
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   it("uses the same refund idempotency key without submitting twice", async () => {
     const event = await Event.create(newEvent({ capacity: 2 }));
     const user = await newUser(5);
@@ -214,6 +292,7 @@ describe.runIf(Boolean(uri))("payments with MongoDB", () => {
       collegeId,
       status: "confirmed",
     });
+
     const order = await Order.create({
       userId: user._id,
       idempotencyKey: randomUUID(),
@@ -253,6 +332,53 @@ describe.runIf(Boolean(uri))("payments with MongoDB", () => {
     const second = await refundOrder(request);
     expect(first.id).toBe(second.id);
     expect(gateway.refund).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not finalize a split-team refund without reserving the other members' refunds", async () => {
+    const event = await Event.create(newEvent({ participation: "team", teamMin: 2, teamMax: 2 }));
+    const [first, second] = await Promise.all([newUser(22), newUser(23)]);
+    const team = await Team.create({
+      eventId: event._id, collegeId, name: "Split test", captainId: first._id,
+      inviteCode: randomUUID(), status: "submitted",
+      members: [{ userId: first._id, status: "joined" }, { userId: second._id, status: "joined" }],
+    });
+    const registrations = await Registration.create([
+      { userId: first._id, eventId: event._id, collegeId, teamId: team._id, status: "pending_payment", paidAt: new Date() },
+      { userId: second._id, eventId: event._id, collegeId, teamId: team._id, status: "pending_payment", paidAt: new Date() },
+    ]);
+    const orders = await Order.create([first, second].map((user, index) => ({
+      userId: user._id, teamId: team._id, idempotencyKey: randomUUID(), requestFingerprint: "split-test",
+      registrationIds: [registrations[index]._id],
+      lines: [{ eventId: event._id, eventTitle: "Test", amountPaise: 25000, description: "Test" }],
+      totalPaise: 25000, status: "paid", gateway: "razorpay",
+    })));
+    const payments = await Payment.create(orders.map((order: { _id: mongoose.Types.ObjectId }) => ({
+      orderId: order._id, gatewayPaymentId: `pay_${randomUUID()}`, amountPaise: 25000,
+      currency: "INR", status: "captured",
+    })));
+    await refundOrder({
+      orderId: String(orders[0]._id), reason: "Member refund", idempotencyKey: randomUUID(), actorId: String(first._id),
+    });
+    const original = await Refund.findOne({ orderId: orders[0]._id }).lean();
+    const eventId = `evt_${randomUUID()}`;
+    const payload = {
+      event: "refund.processed",
+      payload: { refund: { entity: {
+        id: original!.gatewayRefundId!, payment_id: payments[0].gatewayPaymentId,
+        amount: 25000, receipt: original!.gatewayReceipt,
+      } } },
+    };
+    const create = vi.spyOn(Refund, "create").mockRejectedValueOnce(new Error("Reservation unavailable"));
+    try {
+      await expect(processRazorpayWebhook(eventId, payload)).rejects.toThrow("Reservation unavailable");
+      expect((await Team.findById(team._id).lean())?.status).toBe("submitted");
+      expect((await Refund.findById(original!._id).lean())?.status).toBe("pending");
+    } finally {
+      create.mockRestore();
+    }
+    await processRazorpayWebhook(eventId, payload);
+    expect((await Team.findById(team._id).lean())?.status).toBe("cancelled");
+    expect(await Refund.countDocuments({ orderId: orders[1]._id })).toBe(1);
   });
 
   it("releases refund reservations once and revokes tickets only on full refunds", async () => {

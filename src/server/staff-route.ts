@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { StaffError } from "@/server/staff";
+export { badOrigin, sameOrigin } from "@/server/request-origin";
 
 export async function staffJson<T>(work: () => Promise<T>) {
   try {
@@ -18,13 +19,4 @@ export async function staffJson<T>(work: () => Promise<T>) {
 
 export function queryObject(url: URL) {
   return Object.fromEntries(url.searchParams.entries());
-}
-
-export function sameOrigin(request: Request) {
-  const origin = request.headers.get("origin");
-  return !origin || origin === new URL(request.url).origin;
-}
-
-export function badOrigin() {
-  return Response.json({ error: "Invalid request origin." }, { status: 403 });
 }

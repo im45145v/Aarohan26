@@ -3,6 +3,7 @@ import { z } from "zod";
 import { connectDb } from "@/lib/db";
 import { currentUser } from "@/server/current-user";
 import { Star } from "@/models/Star";
+import { badOrigin, sameOrigin } from "@/server/request-origin";
 
 const input = z.object({
   targetType: z.enum(["event", "sport"]),
@@ -11,6 +12,7 @@ const input = z.object({
 });
 
 export async function POST(request: Request) {
+  if (!sameOrigin(request)) return badOrigin();
   const user = await currentUser();
   if (!user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
   const parsed = input.safeParse(await request.json());

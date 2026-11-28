@@ -3,8 +3,10 @@ import { NextResponse } from "next/server";
 import { currentUser } from "@/server/current-user";
 import { verifyCheckoutHint } from "@/server/payments/checkout";
 import { Order } from "@/models/Order";
+import { badOrigin, sameOrigin } from "@/server/request-origin";
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
+  if (!sameOrigin(request)) return badOrigin();
   const user = await currentUser();
   if (!user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
   const { id } = await context.params;

@@ -6,6 +6,7 @@ import { can } from "@/lib/authz";
 import { connectDb } from "@/lib/db";
 import { getServerEnv } from "@/lib/env";
 import { Certificate } from "@/models/Certificate";
+import { Event } from "@/models/Event";
 import { currentUser } from "@/server/current-user";
 
 export const dynamic = "force-dynamic";
@@ -15,8 +16,11 @@ export async function GET(request: Request) {
   await connectDb();
   const { searchParams } = new URL(request.url);
   const id = searchParams.get("id");
-  const query = id ? { _id: z.string().regex(/^[a-f\d]{24}$/i).parse(id), userId: user.id } : { userId: user.id };
-  const certificates = await Certificate.find(query).populate("eventId", "title").lean();
+  if (id && !z.string().regex(/^[a-f\d]{24}$/i).safeParse(id).success) {
+    return NextResponse.json({ error: "Invalid certificate." }, { status: 400 });
+  }
+  const query = id ? { _id: id, userId: user.id } : { userId: user.id };
+  const certificates = await Certificate.find(query).populate({ path: "eventId", select: "title", model: Event }).lean();
   const env = getServerEnv();
   if (!env.APP_AWS_REGION || !env.S3_BUCKET_CERTIFICATES) {
     return NextResponse.json({ error: "Certificate storage is not configured." }, { status: 503 });
@@ -36,5 +40,5 @@ export async function GET(request: Request) {
     }), { expiresIn: 60 });
     result.push({ id: String(certificate._id), event: certificate.eventId, kind: certificate.kind, rank: certificate.rank, verifyCode: certificate.verifyCode, url });
   }
-  return NextResponse.json({ certificates: result });
+  return NextResponse.json({ certificates: result }, { headers: { "Cache-Control": "private, no-store" } });
 }

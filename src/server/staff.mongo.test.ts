@@ -6,12 +6,16 @@ import { AuditLog } from "@/models/AuditLog";
 import { College } from "@/models/College";
 import { Counter } from "@/models/Counter";
 import { Event } from "@/models/Event";
+import { Fixture } from "@/models/Fixture";
 import { Registration } from "@/models/Registration";
 import { Team } from "@/models/Team";
 import { User } from "@/models/User";
 
 vi.mock("server-only", () => ({}));
-import { changeStaffRole, createCompRegistration } from "./staff";
+import {
+  changeStaffRole, createCompRegistration, exportStaffCsv, getStaffRegistration,
+  listCollegeFixtures, listStaffRegistrations,
+} from "./staff";
 import { decideCollegeApproval } from "./registration";
 
 const uri = process.env.MONGO_TEST_URI;
@@ -32,6 +36,7 @@ describe.runIf(Boolean(uri))("staff role and approval transactions", () => {
       College.init(),
       Counter.init(),
       Event.init(),
+      Fixture.init(),
       Registration.init(),
       Team.init(),
       User.init(),
@@ -55,6 +60,63 @@ describe.runIf(Boolean(uri))("staff role and approval transactions", () => {
     await mongoose.connection.dropDatabase();
     await mongoose.disconnect();
     vi.unstubAllEnvs();
+  });
+
+  it("limits POC fixtures to their granted college and published events", async () => {
+    const otherCollege = new mongoose.Types.ObjectId();
+    const thirdCollege = new mongoose.Types.ObjectId();
+    const baseEvent = {
+      sportId: new mongoose.Types.ObjectId(), category: "mixed", participation: "solo",
+      feePaise: 0, feeUnit: "per_person", capacity: 10,
+      regOpenAt: new Date(Date.now() - 60_000), regCloseAt: new Date(Date.now() + 60_000),
+      rules: "Test rules",
+      slots: [{ start: new Date(Date.now() + 60_000), end: new Date(Date.now() + 120_000), venueId: new mongoose.Types.ObjectId() }],
+    };
+    const [published, draft] = await Event.create([
+      { ...baseEvent, title: "Published fixture event", slug: "poc-published-fixture", status: "open" },
+      { ...baseEvent, title: "Draft fixture event", slug: "poc-draft-fixture", status: "draft" },
+    ]);
+    await Fixture.create([
+      { eventId: published._id, round: 1, matchNo: 1, sides: [{ label: "Ours", collegeId }, { label: "Other", collegeId: otherCollege }] },
+      { eventId: published._id, round: 1, matchNo: 2, sides: [{ label: "Other", collegeId: otherCollege }, { label: "Third", collegeId: thirdCollege }] },
+      { eventId: draft._id, round: 1, matchNo: 1, sides: [{ label: "Ours", collegeId }, { label: "Other", collegeId: otherCollege }] },
+    ]);
+    const actor = { id: String(managerId), roles: [{ role: "college_poc" as const, collegeId: String(collegeId) }] };
+    const rows = await listCollegeFixtures(actor);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].event).toBe("Published fixture event");
+    expect(rows[0].sides.map((side) => side.ownCollege)).toEqual([true, false]);
+    await expect(listCollegeFixtures({ id: String(managerId), roles: [{ role: "participant" }] })).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("isolates registration lists, details and exports to a POC's granted college", async () => {
+    const otherCollege = await College.create({
+      name: "Other college", shortName: "OC", slug: `other-${randomUUID()}`, city: "Test City",
+    });
+    const event = await Event.create({
+      sportId: new mongoose.Types.ObjectId(), title: "Isolation event", slug: `isolation-${randomUUID()}`,
+      category: "mixed", participation: "solo", feePaise: 0, feeUnit: "per_person", capacity: 10,
+      regOpenAt: new Date(Date.now() - 60_000), regCloseAt: new Date(Date.now() + 60_000),
+      rules: "Test rules", status: "open", slots: [],
+    });
+    const [own, other] = await User.create([
+      { email: `${randomUUID()}@example.test`, name: "Own participant", collegeId },
+      { email: `${randomUUID()}@example.test`, name: "Other participant", collegeId: otherCollege._id },
+    ]);
+    const [ownRegistration, otherRegistration] = await Registration.create([
+      { userId: own._id, eventId: event._id, collegeId, status: "confirmed" },
+      { userId: other._id, eventId: event._id, collegeId: otherCollege._id, status: "confirmed" },
+    ]);
+    const poc = { id: String(managerId), roles: [{ role: "college_poc" as const, collegeId }] };
+    const list = await listStaffRegistrations(poc, { eventId: String(event._id) });
+    expect(list.rows.map((row) => row.id)).toEqual([String(ownRegistration._id)]);
+    expect((await getStaffRegistration(poc, String(ownRegistration._id))).user?.name).toBe("Own participant");
+    await expect(getStaffRegistration(poc, String(otherRegistration._id))).rejects.toMatchObject({ status: 403 });
+    await expect(listStaffRegistrations(poc, { collegeId: String(otherCollege._id) })).rejects.toMatchObject({ status: 403 });
+    const exported = await exportStaffCsv(poc, { eventId: String(event._id) });
+    expect(exported.csv).toContain("Own participant");
+    expect(exported.csv).not.toContain("Other participant");
+    await expect(exportStaffCsv(poc, { collegeId: String(otherCollege._id) })).rejects.toMatchObject({ status: 403 });
   });
 
   it("audits scoped role grants and prevents removing the only active admin", async () => {

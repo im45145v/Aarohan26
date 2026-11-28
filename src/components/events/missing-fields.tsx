@@ -2,8 +2,9 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { finishUpload, requestUpload } from "@/app/(app)/me/actions";
+import { finishUpload } from "@/app/(app)/me/actions";
 import { saveMissingDetails } from "@/app/(app)/events/registration-actions";
+import { requestUpload, UploadRateLimitError } from "@/lib/upload-client";
 
 const input = "border-input-border mt-1 min-h-11 w-full rounded-card border px-3";
 const labels: Record<string, string> = {
@@ -56,8 +57,10 @@ export function MissingFields({
       if (!response.ok) throw new Error("Upload failed.");
       await finishUpload(key);
       setUploaded(true);
-    } catch {
-      setMessage("Upload failed. Please try again.");
+    } catch (error) {
+      setMessage(error instanceof UploadRateLimitError
+        ? "Too many upload attempts. Please wait a minute and try again."
+        : "Upload failed. Please try again.");
     } finally {
       setUploading(false);
     }

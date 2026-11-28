@@ -9,7 +9,7 @@ import { safeReturnPath } from "@/lib/return-path";
 import { College } from "@/models/College";
 import { User } from "@/models/User";
 import { currentUser } from "@/server/current-user";
-import { attachUpload, createUpload, deleteIdDocument, getIdDocumentUrl } from "@/server/uploads";
+import { attachUpload, deleteIdDocument, getIdDocumentUrl } from "@/server/uploads";
 
 export type ProfileState = { message?: string; ok?: boolean };
 export async function saveProfile(_state: ProfileState, form: FormData): Promise<ProfileState> {
@@ -83,12 +83,6 @@ export async function saveProfile(_state: ProfileState, form: FormData): Promise
   return { ok: true, message: "Profile saved." };
 }
 
-export async function requestUpload(input: unknown) {
-  const user = await currentUser();
-  if (!user || !can(user, "profile:edit-own", { userId: user.id }))
-    throw new Error("Sign in to upload.");
-  return createUpload(user, input);
-}
 export async function finishUpload(key: unknown) {
   const user = await currentUser();
   if (!user || !can(user, "profile:edit-own", { userId: user.id }))

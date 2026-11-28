@@ -4,7 +4,8 @@ import Ably from "ably";
 import * as webpush from "web-push";
 import mongoose from "mongoose";
 import { z } from "zod";
-import { can, getEventManagerEventIds, isAdmin, type AuthzUser } from "@/lib/authz";
+import { can, getEventManagerEventIds, isAdmin, type AuthzUser, type Grant } from "@/lib/authz";
+import { connectDb } from "@/lib/db";
 import { getPublicEnv, getServerEnv } from "@/lib/env";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import { AuditLog } from "@/models/AuditLog";
@@ -62,6 +63,12 @@ export class NudgeError extends Error {
   }
 }
 
+export class ChatRateLimitError extends Error {
+  constructor() {
+    super("You're sending messages too quickly. Try again shortly.");
+  }
+}
+
 function ablyRest() {
   const key = getServerEnv().ABLY_API_KEY;
   if (!key) throw new Error("Realtime is not configured.");
@@ -79,21 +86,29 @@ async function ensureChannel(
 ) {
   const query = kind === "event" ? { kind, eventId: key.eventId } : kind === "team" ? { kind, teamId: key.teamId } : { kind };
   const id = new mongoose.Types.ObjectId();
-  return (await ChatChannel.findOneAndUpdate(
-    query,
-    {
-      $setOnInsert: {
-        _id: id,
-        kind,
-        name,
-        ...(key.eventId ? { eventId: key.eventId } : {}),
-        ...(key.teamId ? { teamId: key.teamId } : {}),
-        readOnlyForParticipants: kind === "announcements",
-        ablyName: `chat:${id.toString()}`,
+  await ChatChannel.init();
+  try {
+    return (await ChatChannel.findOneAndUpdate(
+      query,
+      {
+        $setOnInsert: {
+          _id: id,
+          kind,
+          name,
+          ...(key.eventId ? { eventId: key.eventId } : {}),
+          ...(key.teamId ? { teamId: key.teamId } : {}),
+          readOnlyForParticipants: kind === "announcements",
+          ablyName: `chat:${id.toString()}`,
+        },
       },
-    },
-    { upsert: true, new: true, setDefaultsOnInsert: true },
-  ).lean()) as ChannelDoc;
+      { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
+    ).lean()) as ChannelDoc;
+  } catch (error) {
+    if (!(error instanceof mongoose.mongo.MongoServerError) || error.code !== 11000) throw error;
+    const existing = await ChatChannel.findOne(query).lean<ChannelDoc>();
+    if (!existing) throw error;
+    return existing;
+  }
 }
 
 async function ensureCommunityChannels() {
@@ -114,29 +129,17 @@ function channelResource(channel: ChannelDoc, member: boolean) {
 
 export async function isChannelMember(channel: ChannelDoc, userId: string): Promise<boolean> {
   if (channel.kind === "announcements") return true;
-  if (channel.kind === "poc") {
-    const user = await User.findById(userId).select("roles").lean<{ roles?: { role: string }[] }>();
-    return Boolean(user?.roles?.some(({ role }) => ["admin", "event_manager", "college_poc"].includes(role)));
-  }
+  if (channel.kind === "poc") return false;
   if (channel.kind === "dm") return Boolean(channel.memberIds?.some((id) => String(id) === userId));
   if (channel.kind === "event" && channel.eventId) {
-    const [registration, user] = await Promise.all([
-      Registration.exists({ userId, eventId: channel.eventId, status: { $in: ["confirmed", "pending_payment"] } }),
-      User.findById(userId).select("roles").lean<{ roles?: { role: string; eventIds?: unknown[] }[] }>(),
-    ]);
-    return Boolean(registration || user?.roles?.some((grant) =>
-      grant.role === "admin" || (grant.role === "event_manager" && grant.eventIds?.some((id) => String(id) === String(channel.eventId))),
-    ));
+    return Boolean(await Registration.exists({
+      userId, eventId: channel.eventId, status: { $in: ["confirmed", "pending_payment"] },
+    }));
   }
   if (channel.kind === "team" && channel.teamId) {
-    const [team, user] = await Promise.all([
-      Team.findOne({ _id: channel.teamId, members: { $elemMatch: { userId, status: "joined" } } }).select("_id").lean(),
-      User.findById(userId).select("roles").lean<{ roles?: { role: string; eventIds?: unknown[] }[] }>(),
-    ]);
-    if (team) return true;
-    return Boolean(user?.roles?.some((grant) =>
-      grant.role === "admin" || (grant.role === "event_manager" && grant.eventIds?.some((id) => String(id) === String(channel.eventId))),
-    ));
+    return Boolean(await Team.exists({
+      _id: channel.teamId, members: { $elemMatch: { userId, status: "joined" } },
+    }));
   }
   return false;
 }
@@ -208,6 +211,8 @@ export async function issueAblyToken(actor: AuthzUser) {
   const channels = await getChannelsForUser(actor);
   const capabilities = Object.fromEntries([
     [`user:${actor.id}`, ["subscribe"]],
+    ["scores:live", ["subscribe"]],
+    ["scores:event:*", ["subscribe"]],
     ...channels.map((channel) => [channel.ablyName, ["subscribe"]]),
   ]);
   return ablyRest().auth.createTokenRequest({
@@ -223,7 +228,7 @@ export async function postChatMessage(actor: AuthzUser, channelId: string, input
   const access = await getReadableChannel(actor, channelId);
   if (!access || !can(actor, "chat:post", { chat: access.resource })) throw new Error("You cannot post in this channel.");
   const allowed = await consumeRateLimit(`chat:${actor.id}`, 5, 10_000);
-  if (!allowed) throw new Error("You're sending messages too quickly. Try again shortly.");
+  if (!allowed) throw new ChatRateLimitError();
   const mute = await ChatMute.findOne({
     userId: actor.id,
     until: { $gt: new Date() },
@@ -256,20 +261,20 @@ export async function resolveAnnouncementAudience(audience: z.infer<typeof annou
       eventId: { $in: audience.eventIds },
       status: { $in: ["confirmed", "pending_payment"] },
     }).distinct("userId");
-    const managers = await User.find({ "roles.role": "event_manager", "roles.eventIds": { $in: audience.eventIds }, deletedAt: { $exists: false } }).distinct("_id");
+    const managers = await User.find({
+      roles: { $elemMatch: { role: "event_manager", eventIds: { $in: audience.eventIds } } },
+      deletedAt: { $exists: false },
+    }).distinct("_id");
     ids.push(...managers);
   } else if (audience.kind === "college") {
     const users = await User.find({ deletedAt: { $exists: false } })
       .select("collegeId roles")
-      .lean<{ _id: mongoose.Types.ObjectId; collegeId?: mongoose.Types.ObjectId; roles?: { role: string; collegeId?: mongoose.Types.ObjectId }[] }[]>();
+      .lean<{ _id: mongoose.Types.ObjectId; collegeId?: mongoose.Types.ObjectId; roles?: Grant[] }[]>();
     const resolved = resolveCollegeAudience(
       users.map((user) => ({
         id: String(user._id),
         collegeId: user.collegeId ? String(user.collegeId) : undefined,
-        roles: (user.roles || []).map((grant) => ({
-          role: grant.role,
-          collegeId: grant.collegeId ? String(grant.collegeId) : undefined,
-        })),
+        roles: user.roles ?? [],
       })),
       audience.collegeIds,
     );
@@ -329,6 +334,7 @@ export async function deliverAnnouncement(announcement: {
   pinned?: boolean;
   audience: z.infer<typeof announcementInput>["audience"];
 }) {
+  await Promise.all([ChatMessage.init(), Notification.init()]);
   await ensureCommunityChannels();
   const ids = await resolveAnnouncementAudience(announcement.audience);
   if (announcement.audience.kind === "all" && announcement.authorId) {
@@ -401,6 +407,8 @@ export async function sendPushToUser(
 }
 
 export async function publishDueAnnouncements() {
+  await connectDb();
+  await Notification.init();
   const due = await Announcement.find({ status: "scheduled", publishAt: { $lte: new Date() } }).limit(50);
   let count = 0;
   for (const announcement of due) {
@@ -416,6 +424,7 @@ export async function publishDueAnnouncements() {
 export async function createInboxNotification(input: {
   userId: string; kind: "announcement" | "reminder" | "nudge"; title: string; body: string; link?: string; dedupeKey: string;
 }) {
+  await Notification.init();
   try {
     const notification = await Notification.create(input);
     await publishRealtime(`user:${input.userId}`, "notification", {
@@ -555,6 +564,8 @@ export async function sendPocNudge(actor: AuthzUser, input: unknown) {
 }
 
 export async function sendDueReminders() {
+  await connectDb();
+  await Notification.init();
   const now = new Date();
   const from = new Date(now.getTime() + 9 * 60_000);
   const to = new Date(now.getTime() + 11 * 60_000);
@@ -567,18 +578,19 @@ export async function sendDueReminders() {
     const users = await Registration.find({ eventId: event._id, status: "confirmed" }).select("userId").lean<{ userId: mongoose.Types.ObjectId }[]>();
     const followers = await Star.find({ targetType: "event", targetId: event._id }).select("userId").lean<{ userId: mongoose.Types.ObjectId }[]>();
     const userIds = [...new Set([...users, ...followers].map((row) => String(row.userId)))];
-    for (const userId of userIds) {
-      const notification = await createInboxNotification({
-        userId, kind: "reminder", title: `Coming up: ${event.title}`,
-        body: "Your event starts in about 10 minutes.",
-        link: event.slots[0]?.venueId && venueSlug.has(String(event.slots[0].venueId))
-          ? `/map?venue=${encodeURIComponent(venueSlug.get(String(event.slots[0].venueId))!)}`
-          : `/events/${event.slug}`,
-        dedupeKey: `reminder:${event._id}:${userId}:${event.slots[0]?.start.toISOString()}`,
-      });
-      if (notification) {
-        created++;
-        await sendPushToUser(userId, notification, "remindersEnabled");
+    for (const slot of event.slots.filter((item) => item.start >= from && item.start <= to)) {
+      for (const userId of userIds) {
+        const slug = venueSlug.get(String(slot.venueId));
+        const notification = await createInboxNotification({
+          userId, kind: "reminder", title: `Coming up: ${event.title}`,
+          body: "Your event starts in about 10 minutes.",
+          link: slug ? `/map?venue=${encodeURIComponent(slug)}` : `/events/${event.slug}`,
+          dedupeKey: `reminder:${event._id}:${userId}:${slot.start.toISOString()}`,
+        });
+        if (notification) {
+          created++;
+          await sendPushToUser(userId, notification, "remindersEnabled");
+        }
       }
     }
   }

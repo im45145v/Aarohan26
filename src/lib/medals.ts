@@ -1,5 +1,16 @@
 export type MedalPlacing = { rank: number; collegeId: string };
 
+export function collegeMedals(
+  results: { eventId: string; placings: MedalPlacing[] }[],
+  collegeId: string,
+) {
+  return results.flatMap((result) =>
+    result.placings
+      .filter((placing) => placing.collegeId === collegeId && [1, 2, 3].includes(placing.rank))
+      .map((placing) => ({ eventId: result.eventId, rank: placing.rank })),
+  );
+}
+
 export function medalTally(
   results: { placings: MedalPlacing[] }[],
   points = { gold: 3, silver: 2, bronze: 1 },
