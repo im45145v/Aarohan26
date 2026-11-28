@@ -235,3 +235,12 @@ Do not treat the deployment documents or local unit tests as go-live approval.
 - Final verification: 240 tests pass, 47 vendor/Mongo integration tests remain
   skipped without external configuration, lint and typecheck pass, and the
   production build completes.
+
+### Step 10 follow-up: isolated fixture demo
+
+- Added an opt-in local demo bracket: six example cricket teams, two automatic
+  byes, scheduled semifinals and final, and winner-advancement links. It is
+  separate from real registrations and payments and does not overwrite existing
+  demo fixtures. See the README for the required isolated `_demo` database.
+- Verified demo seeding, reruns and winner advancement against a local MongoDB
+  replica set; 16 targeted tests, typecheck and targeted lint passed.

@@ -25,6 +25,23 @@ The three skills are `event-app-ux-philosophy` (product, information architectur
 
 Open `docs/build-plan.md`. For each step, start a new Copilot agent session on a new branch, paste that step's prompt, review, run its checklist, commit, then move on. Do not skip ahead. Roles: participant, volunteer, event manager, college POC and admin.
 
+### Fixture demo
+
+For an isolated local demo, use a local MongoDB database whose name ends in `_demo`:
+
+```sh
+MONGODB_DB=aarohan_demo pnpm seed
+MONGODB_DB=aarohan_demo pnpm seed:demo
+MONGODB_DB=aarohan_demo pnpm dev
+```
+
+Set `MONGODB_URI` to a local MongoDB server and configure the fest dates as usual.
+The demo adds a clearly labelled, closed Cricket Men event with six example teams,
+two byes, semifinals and a final. Its scores and advancement can be exercised
+through the staff fixture workspace. It does not create real registrations or
+payments. Existing demo fixtures are not overwritten on rerun; an incomplete
+bracket requires manual inspection. Never use the demo database for real data.
+
 ## How to use the skills
 
 1. Before planning product, IA, or flows, read `skills/event-app-ux-philosophy/SKILL.md`.
