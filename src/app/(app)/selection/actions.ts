@@ -4,6 +4,8 @@ import { currentUser } from "@/server/current-user";
 import { Event } from "@/models/Event";
 import { User } from "@/models/User";
 import { idSchema } from "@/lib/registration-rules";
+import { getServerEnv } from "@/lib/env";
+import { demoVisibilityFilter } from "@/lib/demo-data";
 
 type SelectionItem = { id: string; slug: string; title: string };
 export async function syncSelection(operation: unknown): Promise<SelectionItem[] | null> {
@@ -16,7 +18,12 @@ export async function syncSelection(operation: unknown): Promise<SelectionItem[]
     .parse(operation);
   const user = await currentUser();
   if (!user) return null;
-  const valid = await Event.find({ _id: { $in: parsed.ids }, status: { $in: ["open", "closed"] } })
+  const demoFilter = demoVisibilityFilter(getServerEnv().NEXT_PUBLIC_DEMO);
+  const valid = await Event.find({
+    _id: { $in: parsed.ids },
+    status: { $in: ["open", "closed"] },
+    ...demoFilter,
+  })
     .select("_id")
     .lean<{ _id: { toString(): string } }[]>();
   const ids = valid.map((event) => event._id);
@@ -35,6 +42,7 @@ export async function syncSelection(operation: unknown): Promise<SelectionItem[]
   const events = await Event.find({
     _id: { $in: record.selectedEventIds },
     status: { $in: ["open", "closed"] },
+    ...demoFilter,
   })
     .select("slug title")
     .lean<{ _id: { toString(): string }; slug: string; title: string }[]>();

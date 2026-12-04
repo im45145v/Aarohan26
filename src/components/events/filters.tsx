@@ -78,7 +78,7 @@ export function Filters({
               name="q"
               defaultValue={filters.q}
               maxLength={100}
-              placeholder="Event or sport"
+              placeholder="Search events or sports"
             />
           </label>
           {options.map((option) => (

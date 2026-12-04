@@ -30,11 +30,9 @@ export const eventSchema = z
         programmes: z.array(z.string().min(1)).optional(),
       })
       .default({}),
-    slots: z
-      .array(
-        z.object({ start: z.date(), end: z.date(), venueId: id, label: z.string().optional() }),
-      )
-      .min(1),
+    slots: z.array(
+      z.object({ start: z.date(), end: z.date(), venueId: id, label: z.string().optional() }),
+    ),
     description: z.string().trim().max(5000).optional(),
     rules: z.string().trim().min(1),
     status: z.enum(["draft", "open", "closed", "archived"]),

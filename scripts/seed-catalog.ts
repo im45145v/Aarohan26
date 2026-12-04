@@ -2,7 +2,7 @@ import { Event } from "../src/models/Event";
 import { Sport } from "../src/models/Sport";
 import { Venue } from "../src/models/Venue";
 import { eventSchemaForFest } from "../src/lib/event-schema";
-import { nextDate, startOfZonedDay } from "../src/lib/time";
+import { startOfZonedDay } from "../src/lib/time";
 
 const sports = [
   ["Cricket", "cricket"],
@@ -25,28 +25,48 @@ const venues = [
 ] as const;
 
 const entries = [
-  ["Cricket Men", "cricket", "men", "team", 11, 15, 30000, "main-ground", 0],
-  ["Cricket Women", "cricket", "women", "team", 8, 12, 25000, "main-ground", 1],
-  ["Football 7-a-side Men", "football", "men", "team", 7, 12, 30000, "main-ground", 1],
-  ["Football 7-a-side Women", "football", "women", "team", 7, 12, 30000, "main-ground", 2],
-  ["Basketball 3x3 Mixed", "basketball", "mixed", "team", 3, 5, 20000, "courts", 0],
-  ["Basketball Men", "basketball", "men", "team", 5, 10, 25000, "courts", 2],
-  ["Volleyball Mixed", "volleyball", "mixed", "team", 6, 10, 20000, "courts", 1],
-  ["Volleyball Women", "volleyball", "women", "team", 6, 10, 20000, "courts", 2],
-  ["Badminton Singles Men", "badminton", "men", "solo", 0, 0, 10000, "indoor-hall", 0],
-  ["Badminton Singles Women", "badminton", "women", "solo", 0, 0, 10000, "indoor-hall", 1],
-  ["Table Tennis Singles Mixed", "table-tennis", "mixed", "solo", 0, 0, 0, "indoor-hall", 2],
-  ["Chess Mixed", "chess", "mixed", "solo", 0, 0, 0, "games-room", 0],
-  ["Athletics 100m Men", "athletics", "men", "solo", 0, 0, 5000, "track", 1],
-  ["Athletics 100m Women", "athletics", "women", "solo", 0, 0, 5000, "track", 2],
-  ["Tug of War Mixed", "tug-of-war", "mixed", "team", 8, 10, 15000, "main-ground", 2],
-  ["Throwball Women", "throwball", "women", "team", 7, 10, 20000, "courts", 0],
+  ["Cricket Men", "cricket", "men", "team", 11, 15, 30000],
+  ["Cricket Women", "cricket", "women", "team", 8, 12, 25000],
+  ["Football 7-a-side Men", "football", "men", "team", 7, 12, 30000],
+  ["Football 7-a-side Women", "football", "women", "team", 7, 12, 30000],
+  ["Basketball 3x3 Mixed", "basketball", "mixed", "team", 3, 5, 20000],
+  ["Basketball Men", "basketball", "men", "team", 5, 10, 25000],
+  ["Volleyball Mixed", "volleyball", "mixed", "team", 6, 10, 20000],
+  ["Volleyball Women", "volleyball", "women", "team", 6, 10, 20000],
+  ["Badminton Singles Men", "badminton", "men", "solo", 0, 0, 10000],
+  ["Badminton Singles Women", "badminton", "women", "solo", 0, 0, 10000],
+  ["Table Tennis Singles Mixed", "table-tennis", "mixed", "solo", 0, 0, 0],
+  ["Chess Mixed", "chess", "mixed", "solo", 0, 0, 0],
+  ["Athletics 100m Men", "athletics", "men", "solo", 0, 0, 5000],
+  ["Athletics 100m Women", "athletics", "women", "solo", 0, 0, 5000],
+  ["Tug of War Mixed", "tug-of-war", "mixed", "team", 8, 10, 15000],
+  ["Throwball Women", "throwball", "women", "team", 7, 10, 20000],
 ] as const;
 
-export async function seedCatalog(fest: { startDate: string; endDate: string; timeZone: string }) {
+export function catalogEventSlug(title: string, isDemo: boolean): string {
+  const slug = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/-$/, "");
+  return isDemo ? `demo-catalog-${slug}` : slug;
+}
+
+export function demoCatalogUpsertFilter(
+  slug: string,
+  existingIsDemo: boolean | null | undefined,
+): { slug: string; isDemo: true } {
+  if (existingIsDemo !== null && existingIsDemo !== true) {
+    throw new Error(`Cannot seed demo event "${slug}": the slug belongs to a non-demo event.`);
+  }
+  return { slug, isDemo: true };
+}
+
+export async function seedCatalog(
+  fest: { startDate: string; endDate: string; timeZone: string },
+  { isDemo = false }: { isDemo?: boolean } = {},
+) {
   await Promise.all([Sport.init(), Venue.init(), Event.init()]);
   const sportIds = new Map<string, string>();
-  const venueIds = new Map<string, string>();
   for (const [index, [name, slug]] of sports.entries()) {
     const sport = await Sport.findOneAndUpdate(
       { slug },
@@ -56,30 +76,22 @@ export async function seedCatalog(fest: { startDate: string; endDate: string; ti
     sportIds.set(slug, String(sport._id));
   }
   for (const [name, slug, kind, x, y] of venues) {
-    const venue = await Venue.findOneAndUpdate(
+    await Venue.findOneAndUpdate(
       { slug },
       { $setOnInsert: { name, slug, kind, mapPoint: { x, y } } },
       { upsert: true, returnDocument: "after" },
     );
-    venueIds.set(slug, String(venue._id));
   }
   const start = startOfZonedDay(fest.startDate, fest.timeZone);
   for (const [
     index,
-    [title, sport, category, participation, teamMin, teamMax, feePaise, venue, day],
+    [title, sport, category, participation, teamMin, teamMax, feePaise],
   ] of entries.entries()) {
-    let date = fest.startDate;
-    for (let i = 0; i < day; i++) date = nextDate(date);
-    const slotStart = new Date(
-      startOfZonedDay(date, fest.timeZone).getTime() + (9 + (index % 7)) * 3_600_000,
-    );
+    const slug = catalogEventSlug(title, isDemo);
     const event = eventSchemaForFest(fest).parse({
       sportId: sportIds.get(sport),
-      title,
-      slug: title
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/-$/, ""),
+      title: isDemo ? `Demo: ${title}` : title,
+      slug,
       category,
       participation,
       ...(participation === "team"
@@ -98,19 +110,18 @@ export async function seedCatalog(fest: { startDate: string; endDate: string; ti
       collegeApproval: title === "Cricket Men" || title === "Football 7-a-side Men",
       requiredProfileFields: [],
       eligibility: {},
-      slots: [
-        {
-          start: slotStart,
-          end: new Date(slotStart.getTime() + 3_600_000),
-          venueId: venueIds.get(venue),
-          label: "Event",
-        },
-      ],
+      slots: [],
       rules: "Final rules and match format will be confirmed by the organisers.",
       status: "open",
       featured: index === 0,
     });
     // Seed only new records; never reset real registrations or staff edits on re-run.
-    await Event.updateOne({ slug: event.slug }, { $setOnInsert: event }, { upsert: true });
+    if (isDemo) {
+      const existing = await Event.findOne({ slug }).select("isDemo").lean<{ isDemo?: boolean }>();
+      const filter = demoCatalogUpsertFilter(slug, existing ? existing.isDemo : null);
+      await Event.updateOne(filter, { $setOnInsert: { ...event, isDemo: true } }, { upsert: true });
+    } else {
+      await Event.updateOne({ slug }, { $setOnInsert: event }, { upsert: true });
+    }
   }
 }

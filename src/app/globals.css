@@ -18,10 +18,10 @@
   --ribbon-4: #de5d9c;
   --ribbon-5: #1f9a9a;
 
-  /* Court Blue is a fill; accessible accent text uses a lighter blue. */
+  /* Court Blue is for action fills; text on charcoal remains Paper or white. */
   --accent: #1557a0;
-  --accent-text: #9bc7f4;
-  --accent-strong: #b7d6fa;
+  --accent-text: var(--paper);
+  --accent-strong: var(--fg-strong);
   --accent-hover: var(--court-blue-hover);
   --accent-soft: #30455a;
   --accent-wash: #2a3948;
@@ -40,7 +40,7 @@
   --live-fill: #a51f2b;
   --live-bg: #462b2f;
   --error: #ff9696;
-  --success: #a0e8ae;
+  --success: #ffffff;
   --success-bg: #1f3a2a;
   --featured: #ffa366;
   --offline: #ffc477;
@@ -92,7 +92,7 @@
   --color-muted: var(--muted);
   --color-hairline: var(--hairline);
   --color-input-border: var(--input-border);
-  --color-accent: var(--accent-text);
+  --color-accent: var(--paper);
   --color-accent-strong: var(--accent-strong);
   --color-accent-hover: var(--accent-hover);
   --color-court-blue: var(--court-blue);
@@ -139,7 +139,7 @@
   --color-destructive: var(--live);
   --color-border: var(--hairline);
   --color-input: var(--input-border);
-  --color-ring: var(--accent-text);
+  --color-ring: var(--paper);
   --color-popover: var(--surface);
   --color-popover-foreground: var(--fg);
   --color-card: var(--surface);
@@ -176,7 +176,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--accent-text);
+    outline: 2px solid var(--paper);
     outline-offset: 2px;
   }
 
@@ -260,6 +260,20 @@
     var(--ribbon-4) 0 80%,
     var(--ribbon-5) 0 100%
   );
+}
+
+.active-ribbon {
+  background-image: linear-gradient(
+    90deg,
+    var(--ribbon-1) 0 20%,
+    var(--ribbon-2) 0 40%,
+    var(--ribbon-3) 0 60%,
+    var(--ribbon-4) 0 80%,
+    var(--ribbon-5) 0 100%
+  );
+  background-repeat: no-repeat;
+  background-position: bottom;
+  background-size: 100% 3px;
 }
 
 @keyframes pulse {

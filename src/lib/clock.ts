@@ -1,4 +1,3 @@
-import { getServerEnv } from "@/lib/env";
 import { nextDate, startOfZonedDay } from "@/lib/time";
 
 export type Phase = "teaser" | "pre" | "live" | "post";
@@ -11,20 +10,21 @@ export interface FestWindow {
   timeZone: string;
 }
 
+export const OFFICIAL_FEST_WINDOW: FestWindow = {
+  startDate: "2026-12-25",
+  endDate: "2026-12-27",
+  timeZone: "Asia/Kolkata",
+};
+
 /** Before this many days ahead of the start, Home shows the teaser instead of "pre". */
 export const TEASER_LEAD_DAYS = 14;
 
 export const MOCK_NOW_PARAM = "mockNow";
 export const MOCK_NOW_STORAGE_KEY = "aarohan26:mockNow";
 
-/** Fest window from env. Server only: client code receives the window as a prop. */
+/** Official fest window; client code receives it as a prop. */
 export function getFestWindow(): FestWindow {
-  const env = getServerEnv();
-  return {
-    startDate: env.FEST_START_DATE,
-    endDate: env.FEST_END_DATE,
-    timeZone: env.FEST_TIMEZONE,
-  };
+  return OFFICIAL_FEST_WINDOW;
 }
 
 /** `start` is inclusive; `end` is exclusive (the midnight after the last fest day). */

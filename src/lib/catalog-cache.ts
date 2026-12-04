@@ -1,3 +1,13 @@
+const CATALOG_CACHE_SCHEMA = "catalog-v2";
+
+export function catalogCacheVersion(serverVersion: string): string {
+  return `${CATALOG_CACHE_SCHEMA}:${serverVersion}`;
+}
+
+export function isCurrentCatalogCacheVersion(version: string | undefined): boolean {
+  return new RegExp(`^${CATALOG_CACHE_SCHEMA}:[a-f\\d]{16}$`, "i").test(version ?? "");
+}
+
 export function catalogNeedsUpdate(
   localVersion: string | null | undefined,
   remoteVersion: string,

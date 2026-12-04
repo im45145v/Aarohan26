@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Catalog } from "@/components/events/catalog";
 import { EventDetail } from "@/components/events/detail";
+import { getFestWindow } from "@/lib/clock";
 import { getServerEnv } from "@/lib/env";
 import { getEventBySlug, listEvents, listSports, listVenues } from "@/server/events";
 import { parseEventQuery, type Query } from "@/server/event-query";
@@ -33,7 +34,7 @@ export default async function EventPage({ params, searchParams }: Props) {
     listVenues(),
   ]);
   if (!event) notFound();
-  const env = getServerEnv();
+  const fest = getFestWindow();
   const backParams = new URLSearchParams();
   for (const [key, value] of Object.entries(parsed.data)) if (value) backParams.set(key, value);
   if (mode === "sport") backParams.set("mode", mode);
@@ -49,11 +50,11 @@ export default async function EventPage({ params, searchParams }: Props) {
           filters={parsed.data}
           mode={mode}
           mockNow={mockNow}
-          fest={{ startDate: env.FEST_START_DATE, timeZone: env.FEST_TIMEZONE }}
+          fest={{ startDate: fest.startDate, timeZone: fest.timeZone }}
           selected={slug}
         />
       </div>
-      <EventDetail event={event} timeZone={env.FEST_TIMEZONE} backHref={backHref} />
+      <EventDetail event={event} timeZone={fest.timeZone} backHref={backHref} />
     </div>
   );
 }

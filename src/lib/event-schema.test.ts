@@ -34,6 +34,7 @@ const event = {
 describe("event validation", () => {
   it("accepts valid team events and rejects reversed or missing sizes", () => {
     expect(schema.safeParse(event).success).toBe(true);
+    expect(schema.safeParse({ ...event, slots: [] }).success).toBe(true);
     expect(schema.safeParse({ ...event, teamMin: 5, teamMax: 3 }).success).toBe(false);
     expect(schema.safeParse({ ...event, teamMin: undefined }).success).toBe(false);
   });

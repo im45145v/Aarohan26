@@ -43,6 +43,7 @@ export const serverEnvSchema = z.object({
   FEST_TIMEZONE: timeZone,
   FEST_START_DATE: isoDate,
   FEST_END_DATE: isoDate,
+  NEXT_PUBLIC_DEMO: boolString,
   FEST_RECEIPT_PREFIX: optional(z.string().regex(/^[A-Z0-9]{2,8}$/)),
   FEST_GSTIN: optional(z.string().max(32)),
   ALLOW_MOCK_NOW: boolString,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getNow, getPhase, MOCK_NOW_STORAGE_KEY, type FestWindow } from "./clock";
+import { getFestWindow, getNow, getPhase, MOCK_NOW_STORAGE_KEY, type FestWindow } from "./clock";
 
 const window: FestWindow = {
   startDate: "2026-12-01",
@@ -12,6 +12,16 @@ describe("getPhase", () => {
   it("is teaser more than 14 days before the start", () => {
     expect(at("2026-10-01T00:00:00Z")).toBe("teaser");
     expect(at("2026-11-16T18:29:59Z")).toBe("teaser");
+  });
+
+  describe("official fest window", () => {
+    it("uses the announced three-day schedule in Asia/Kolkata", () => {
+      expect(getFestWindow()).toEqual({
+        startDate: "2026-12-25",
+        endDate: "2026-12-27",
+        timeZone: "Asia/Kolkata",
+      });
+    });
   });
 
   it("is pre from 14 days before until the first fest day starts (IST midnight)", () => {

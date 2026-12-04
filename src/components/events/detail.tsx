@@ -59,6 +59,9 @@ export function EventDetail({
             </p>
           </div>
         ))}
+        {event.slots.length === 0 && (
+          <p className="text-muted mt-3 text-sm">Schedule: To be announced.</p>
+        )}
       </section>
       <section className="mt-6">
         <h3 className="font-bold">Details</h3>

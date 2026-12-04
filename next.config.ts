@@ -41,6 +41,7 @@ const withSerwist = withSerwistInit({
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  serverExternalPackages: ["ably"],
   async headers() {
     const csp = [
       "default-src 'self'",

@@ -26,9 +26,7 @@ export function AppHeader() {
           <h1 className="text-fg-strong truncate text-base font-bold tracking-[-0.25px] lg:hidden">
             {title}
           </h1>
-          <span className="text-fg-strong hidden text-base font-bold tracking-[-0.25px] lg:inline">
-            Aarohan26
-          </span>
+          <span className="font-display text-fg-strong hidden text-xl lg:inline">AAROHAN26</span>
         </div>
 
         <nav aria-label="Main" className="hidden items-center gap-6 lg:flex">
@@ -42,7 +40,7 @@ export function AppHeader() {
                 className={cn(
                   "inline-flex min-h-11 items-center border-b-2 px-1 text-sm transition-colors",
                   active
-                    ? "border-accent text-accent font-bold"
+                    ? "active-ribbon text-fg-strong border-transparent font-bold"
                     : "text-fg hover:text-accent border-transparent font-medium",
                 )}
               >

@@ -30,7 +30,9 @@ export function TabBar() {
                 onPointerDown={() => setTapped({ href, from: pathname })}
                 className={cn(
                   "press rounded-card flex min-h-11 flex-col items-center justify-center gap-0.5 px-1 py-1 text-xs leading-none",
-                  active ? "bg-court-blue text-on-accent font-bold" : "text-fg font-medium",
+                  active
+                    ? "active-ribbon bg-surface text-fg-strong font-bold"
+                    : "text-fg font-medium",
                 )}
               >
                 <Icon className="size-4" aria-hidden="true" />

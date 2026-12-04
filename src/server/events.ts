@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { Types } from "mongoose";
 import { connectDb } from "@/lib/db";
-import { getNow } from "@/lib/clock";
+import { getFestWindow, getNow } from "@/lib/clock";
 import { getServerEnv } from "@/lib/env";
 import { nextDate, startOfZonedDay } from "@/lib/time";
+import { demoVisibilityFilter } from "@/lib/demo-data";
 import { registrationState, type RegistrationState } from "@/lib/registration-state";
 import { Event } from "@/models/Event";
 import { Sport } from "@/models/Sport";
@@ -125,8 +126,9 @@ function clock(mockNow?: string) {
 }
 async function loadCatalog(mockNow?: string): Promise<CatalogEvent[]> {
   await connectDb();
+  const demoFilter = demoVisibilityFilter(getServerEnv().NEXT_PUBLIC_DEMO);
   const [events, sports, venues, colleges] = await Promise.all([
-    Event.find({ status: { $in: ["open", "closed"] } })
+    Event.find({ status: { $in: ["open", "closed"] }, ...demoFilter })
       .sort({ "slots.start": 1, title: 1 })
       .lean<RawEvent[]>(),
     listSports(),
@@ -137,19 +139,24 @@ async function loadCatalog(mockNow?: string): Promise<CatalogEvent[]> {
   const venueMap = new Map(venues.map((venue) => [venue.id, venue]));
   const collegeMap = new Map(colleges.map((college) => [String(college._id), college.name]));
   const now = clock(mockNow);
+  const fest = getFestWindow();
+  const firstDay = startOfZonedDay(fest.startDate, fest.timeZone);
+  const dayAfterLast = startOfZonedDay(nextDate(fest.endDate), fest.timeZone);
   return events.map((event) => {
     const sport = sportMap.get(String(event.sportId));
     if (!sport) throw new Error(`Event ${event.slug} references a missing sport.`);
-    const slots = event.slots.map((slot) => {
-      const venue = venueMap.get(String(slot.venueId));
-      if (!venue) throw new Error(`Event ${event.slug} references a missing venue.`);
-      return {
-        start: slot.start.toISOString(),
-        end: slot.end.toISOString(),
-        venue,
-        label: slot.label,
-      };
-    });
+    const slots = event.slots
+      .filter((slot) => slot.start >= firstDay && slot.end <= dayAfterLast)
+      .map((slot) => {
+        const venue = venueMap.get(String(slot.venueId));
+        if (!venue) throw new Error(`Event ${event.slug} references a missing venue.`);
+        return {
+          start: slot.start.toISOString(),
+          end: slot.end.toISOString(),
+          venue,
+          label: slot.label,
+        };
+      });
     const feeLabel =
       event.feePaise === 0
         ? "Free"
@@ -189,7 +196,7 @@ export async function listEvents(
   mockNow?: string,
 ): Promise<CatalogEvent[]> {
   const parsed = filterSchema.parse(filters);
-  const timezone = getServerEnv().FEST_TIMEZONE;
+  const timezone = getFestWindow().timeZone;
   const start = parsed.day ? startOfZonedDay(parsed.day, timezone).getTime() : 0;
   const end = parsed.day ? startOfZonedDay(nextDate(parsed.day), timezone).getTime() : 0;
   return (await loadCatalog(mockNow)).filter((event) => {

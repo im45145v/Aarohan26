@@ -51,14 +51,14 @@ export function EventTile({
     <Link
       href={href}
       aria-current={selected ? "page" : undefined}
-      className={`group rounded-card bg-surface flex overflow-hidden border ${selected ? "border-accent" : "border-hairline hover:border-accent"}`}
+      className={`group rounded-card bg-surface flex overflow-hidden border ${selected ? "active-ribbon border-hairline" : "border-hairline hover:border-accent"}`}
     >
       <span aria-hidden="true" className={`w-2 shrink-0 lg:w-4 ${rail}`} />
       <span className="min-w-0 flex-1 p-4">
         <span className="flex items-start justify-between gap-2">
           <span className="text-fg-strong line-clamp-2 font-bold">{event.title}</span>
           {event.featured && (
-            <span className="rounded-tag bg-featured px-2 py-1 text-[10px] font-semibold text-ink uppercase">
+            <span className="rounded-tag bg-featured text-ink px-2 py-1 text-[10px] font-semibold uppercase">
               Featured
             </span>
           )}
@@ -75,8 +75,9 @@ export function EventTile({
             </span>
           </span>
         )}
+        {!slot && <span className="text-muted mt-2 block text-xs">Schedule: To be announced</span>}
         <span className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-          <span className={`rounded-tag px-2 py-1 font-semibold text-ink uppercase ${rail}`}>
+          <span className={`rounded-tag text-ink px-2 py-1 font-semibold uppercase ${rail}`}>
             {event.category}
           </span>
           <span className="rounded-tag bg-panel px-2 py-1 font-semibold uppercase">
@@ -135,17 +136,17 @@ export function Catalog({
       </div>
       <nav aria-label="Event day" className="rounded-card bg-tint flex overflow-x-auto">
         {[
-          { value: "", label: "All" },
-          ...days.map((day) => ({
+          { value: "", label: "All days" },
+          ...days.map((day, index) => ({
             value: day,
-            label: formatEventDate(startOfZonedDay(day, fest.timeZone), fest.timeZone),
+            label: `Day ${index + 1} · ${formatEventDate(startOfZonedDay(day, fest.timeZone), fest.timeZone)}`,
           })),
         ].map(({ value, label }) => (
           <Link
             key={value}
             href={url({ ...filters, day: value || undefined }, mode, mockNow)}
             aria-current={(filters.day || "") === value ? "page" : undefined}
-            className={`min-h-11 shrink-0 border-b-2 px-4 py-3 text-xs ${(filters.day || "") === value ? "border-accent text-accent font-bold" : "text-fg border-transparent"}`}
+            className={`min-h-11 shrink-0 border-b-2 px-4 py-3 text-xs ${(filters.day || "") === value ? "active-ribbon text-fg-strong border-transparent font-bold" : "text-fg border-transparent"}`}
           >
             {label}
           </Link>
@@ -160,7 +161,7 @@ export function Catalog({
             key={value}
             href={url(filters, value, mockNow)}
             aria-current={mode === value ? "page" : undefined}
-            className={`rounded-tag flex min-h-11 flex-1 items-center justify-center px-2 text-sm ${mode === value ? "bg-surface text-accent shadow-float font-bold" : "text-fg"}`}
+            className={`rounded-tag flex min-h-11 flex-1 items-center justify-center px-2 text-sm ${mode === value ? "active-ribbon bg-surface text-fg-strong shadow-float font-bold" : "text-fg"}`}
           >
             {label}
           </Link>

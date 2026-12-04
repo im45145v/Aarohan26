@@ -1,21 +1,21 @@
 import { NextResponse } from "next/server";
-import { getServerEnv } from "@/lib/env";
+import { getFestWindow } from "@/lib/clock";
 import { listEvents, listSports, listVenues } from "@/server/events";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   const [events, sports, venues] = await Promise.all([listEvents(), listSports(), listVenues()]);
-  const env = getServerEnv();
+  const fest = getFestWindow();
   return NextResponse.json({
     events,
     sports,
     venues,
     festSettings: {
-      name: env.FEST_NAME,
-      timezone: env.FEST_TIMEZONE,
-      startDate: env.FEST_START_DATE,
-      endDate: env.FEST_END_DATE,
+      name: "Aarohan 3.0",
+      timezone: fest.timeZone,
+      startDate: fest.startDate,
+      endDate: fest.endDate,
     },
   });
 }

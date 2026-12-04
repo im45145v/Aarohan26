@@ -9,6 +9,7 @@ import { Team } from "../src/models/Team";
 import { User } from "../src/models/User";
 import { Venue } from "../src/models/Venue";
 import { eventSchemaForFest } from "../src/lib/event-schema";
+import { demoCatalogUpsertFilter } from "./seed-catalog";
 
 type Fest = { startDate: string; endDate: string; timeZone: string };
 
@@ -100,7 +101,7 @@ export async function seedDemoFixtures(fest: Fest) {
   const eventData = eventSchemaForFest(fest).parse({
     sportId: String(sport._id),
     title: "Demo: Cricket Men",
-    slug: "demo-cricket-men",
+    slug: "demo-bracket-cricket-men",
     category: "men",
     participation: "team",
     teamMin: 11,
@@ -121,8 +122,12 @@ export async function seedDemoFixtures(fest: Fest) {
     rules: "Example bracket only. This is not a real registration or competition.",
     status: "closed",
   });
+  const existing = await Event.findOne({ slug: eventData.slug })
+    .select("isDemo")
+    .lean<{ isDemo?: boolean }>();
+  const filter = demoCatalogUpsertFilter(eventData.slug, existing ? existing.isDemo : null);
   const event = await Event.findOneAndUpdate(
-    { slug: eventData.slug },
+    filter,
     { $setOnInsert: { ...eventData, isDemo: true } },
     { upsert: true, returnDocument: "after" },
   );

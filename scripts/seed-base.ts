@@ -31,12 +31,10 @@ const colleges = [
   },
 ];
 
-export async function seedBase(fest: {
-  name: string;
-  startDate: string;
-  endDate: string;
-  timeZone: string;
-}) {
+export async function seedBase(
+  fest: { name: string; startDate: string; endDate: string; timeZone: string },
+  { isDemo = false }: { isDemo?: boolean } = {},
+) {
   await College.init();
   for (const college of colleges) {
     await College.updateOne({ slug: college.slug }, { $set: college }, { upsert: true });
@@ -60,5 +58,5 @@ export async function seedBase(fest: {
   if (!settings) throw new Error("Failed to seed fest settings.");
   await College.updateMany({}, { $set: { isHost: false } });
   await College.updateOne({ _id: settings.hostCollegeId }, { $set: { isHost: true } });
-  await seedCatalog(fest);
+  await seedCatalog(fest, { isDemo });
 }

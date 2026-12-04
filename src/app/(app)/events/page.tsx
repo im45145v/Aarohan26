@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ScheduleExplorer } from "@/components/events/schedule-explorer";
 import { getServerEnv } from "@/lib/env";
-import { getNow } from "@/lib/clock";
+import { getFestWindow, getNow } from "@/lib/clock";
 import { listEvents, listSports, listVenues } from "@/server/events";
 import { parseEventQuery, type Query } from "@/server/event-query";
 
@@ -31,8 +31,9 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
     search: mockNow ? `?mockNow=${encodeURIComponent(mockNow)}` : "",
     storage: null,
   });
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: env.FEST_TIMEZONE }).format(now);
-  const initialDay = today >= env.FEST_START_DATE && today <= env.FEST_END_DATE ? today : env.FEST_START_DATE;
+  const fest = getFestWindow();
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: fest.timeZone }).format(now);
+  const initialDay = today >= fest.startDate && today <= fest.endDate ? today : fest.startDate;
   return (
     <div className="mx-auto max-w-[900px]">
       <Suspense fallback={<p className="text-muted">Loading schedule…</p>}>
@@ -50,10 +51,10 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
             sports,
             venues,
             festSettings: {
-              name: env.FEST_NAME,
-              timezone: env.FEST_TIMEZONE,
-              startDate: env.FEST_START_DATE,
-              endDate: env.FEST_END_DATE,
+              name: "Aarohan 3.0",
+              timezone: fest.timeZone,
+              startDate: fest.startDate,
+              endDate: fest.endDate,
             },
           }}
         />

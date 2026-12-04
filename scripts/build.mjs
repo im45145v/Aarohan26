@@ -5,8 +5,8 @@ const defaults = {
   NEXT_PUBLIC_APP_URL: "http://localhost:3000",
   FEST_NAME: "Aarohan26",
   FEST_TIMEZONE: "Asia/Kolkata",
-  FEST_START_DATE: "2026-12-01",
-  FEST_END_DATE: "2026-12-03",
+  FEST_START_DATE: "2026-12-25",
+  FEST_END_DATE: "2026-12-27",
   ALLOW_MOCK_NOW: "false",
 };
 
