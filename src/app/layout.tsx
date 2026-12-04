@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import localFont from "next/font/local";
+import { Anton, Montserrat } from "next/font/google";
 
 import { PwaUpdater } from "@/components/pwa/pwa-updater";
 import { Toaster } from "@/components/ui/sonner";
@@ -7,17 +7,18 @@ import { readColorToken } from "@/lib/tokens";
 
 import "./globals.css";
 
-// Poppins (SIL OFL), self-hosted. Files are committed so builds need no network.
-const poppins = localFont({
-  src: [
-    { path: "./fonts/poppins-latin-400-normal.woff2", weight: "400", style: "normal" },
-    { path: "./fonts/poppins-latin-500-normal.woff2", weight: "500", style: "normal" },
-    { path: "./fonts/poppins-latin-600-normal.woff2", weight: "600", style: "normal" },
-    { path: "./fonts/poppins-latin-700-normal.woff2", weight: "700", style: "normal" },
-    { path: "./fonts/poppins-latin-800-normal.woff2", weight: "800", style: "normal" },
-  ],
-  variable: "--font-poppins",
+const anton = Anton({
+  subsets: ["latin"],
+  weight: "400",
   display: "swap",
+  variable: "--font-anton",
+});
+
+const montserrat = Montserrat({
+  subsets: ["latin"],
+  weight: ["400", "700"],
+  display: "swap",
+  variable: "--font-montserrat",
 });
 
 export const metadata: Metadata = {
@@ -32,12 +33,12 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: readColorToken("accent"),
+  themeColor: readColorToken("arena"),
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={poppins.variable}>
+    <html lang="en" className={`${anton.variable} ${montserrat.variable}`}>
       <body>
         {children}
         <Toaster />

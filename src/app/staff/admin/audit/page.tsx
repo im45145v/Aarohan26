@@ -18,7 +18,7 @@ export default async function AdminAuditPage({
       <form method="get" className="rounded-card bg-surface border-hairline mt-4 grid gap-2 border p-3 sm:grid-cols-3">
         <label className="text-xs">Action contains<input name="action" defaultValue={params.action ?? ""} className="border-input-border mt-1 min-h-10 w-full rounded-lg border px-2 text-sm" /></label>
         <label className="text-xs">Entity type<input name="entityType" defaultValue={params.entityType ?? ""} className="border-input-border mt-1 min-h-10 w-full rounded-lg border px-2 text-sm" /></label>
-        <button className="bg-accent text-on-accent min-h-10 self-end rounded-full px-4 text-sm font-bold">Filter audit</button>
+        <button className="bg-court-blue text-on-accent min-h-10 self-end rounded-full px-4 text-sm font-bold">Filter audit</button>
       </form>
       <p className="text-muted mt-3 text-sm">{data.total} entries · latest first</p>
       <ul className="mt-3 space-y-3">

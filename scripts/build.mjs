@@ -21,7 +21,7 @@ const inventory = spawnSync(pnpm, ["exec", "vitest", "run", "tests/authz-invento
 });
 if (inventory.status !== 0) process.exit(inventory.status ?? 1);
 
-const build = spawnSync(pnpm, ["exec", "next", "build", "--webpack"], {
+const build = spawnSync(pnpm, ["exec", "next", "build"], {
   stdio: "inherit",
   env: process.env,
 });

@@ -1,0 +1,157 @@
+{
+  "sports": [
+    {
+      "slug": "athletics",
+      "name": "Athletics",
+      "categories": [
+        {
+          "id": "athletics-mw",
+          "label": "Athletics (M+W)",
+          "gender": "mixed-events"
+        }
+      ],
+      "format": "track-field"
+    },
+    {
+      "slug": "badminton",
+      "name": "Badminton",
+      "categories": [
+        {
+          "id": "badminton-m",
+          "label": "Badminton (M)",
+          "gender": "M"
+        },
+        {
+          "id": "badminton-w",
+          "label": "Badminton (W)",
+          "gender": "W"
+        }
+      ],
+      "format": "individual-draw"
+    },
+    {
+      "slug": "basketball",
+      "name": "Basketball",
+      "categories": [
+        {
+          "id": "basketball-m",
+          "label": "Basketball (M)",
+          "gender": "M"
+        },
+        {
+          "id": "basketball-w",
+          "label": "Basketball (W)",
+          "gender": "W"
+        }
+      ],
+      "format": "team-roster"
+    },
+    {
+      "slug": "chess",
+      "name": "Chess",
+      "categories": [
+        {
+          "id": "chess-team",
+          "label": "Chess (Team)",
+          "gender": "open"
+        }
+      ],
+      "format": "team-boards"
+    },
+    {
+      "slug": "cricket",
+      "name": "Cricket",
+      "categories": [
+        {
+          "id": "cricket-m",
+          "label": "Cricket (M)",
+          "gender": "M"
+        }
+      ],
+      "format": "team-roster"
+    },
+    {
+      "slug": "football",
+      "name": "Football",
+      "categories": [
+        {
+          "id": "football-m",
+          "label": "Football (M)",
+          "gender": "M"
+        }
+      ],
+      "format": "team-roster"
+    },
+    {
+      "slug": "futsal",
+      "name": "Futsal",
+      "categories": [
+        {
+          "id": "futsal-w",
+          "label": "Futsal (W)",
+          "gender": "W"
+        }
+      ],
+      "format": "team-roster"
+    },
+    {
+      "slug": "lawn-tennis",
+      "name": "Lawn Tennis",
+      "categories": [
+        {
+          "id": "lawn-tennis-team",
+          "label": "Lawn Tennis (Team)",
+          "gender": "open"
+        }
+      ],
+      "format": "team-rubbers"
+    },
+    {
+      "slug": "table-tennis",
+      "name": "Table Tennis",
+      "categories": [
+        {
+          "id": "table-tennis-team",
+          "label": "Table Tennis (Team)",
+          "gender": "open"
+        }
+      ],
+      "format": "team-rubbers"
+    },
+    {
+      "slug": "throwball",
+      "name": "Throwball",
+      "categories": [
+        {
+          "id": "throwball-m",
+          "label": "Throwball (M)",
+          "gender": "M"
+        },
+        {
+          "id": "throwball-w",
+          "label": "Throwball (W)",
+          "gender": "W"
+        }
+      ],
+      "format": "team-roster"
+    },
+    {
+      "slug": "volleyball",
+      "name": "Volleyball",
+      "categories": [
+        {
+          "id": "volleyball-m",
+          "label": "Volleyball (M)",
+          "gender": "M"
+        },
+        {
+          "id": "volleyball-w",
+          "label": "Volleyball (W)",
+          "gender": "W"
+        }
+      ],
+      "format": "team-roster"
+    }
+  ],
+  "note": "Every category is its own event (separate registration, fixtures, standings, admins). 'format' drives which UI and scoring module is used; formats are inferred, so edit freely. Formats: team-roster, team-boards, team-rubbers, individual-draw, track-field."
+}

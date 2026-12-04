@@ -32,6 +32,7 @@ const fixtureSchema = new Schema(
     },
     winnerSide: { type: Number, enum: [0, 1] },
     nextFixtureId: { type: Schema.Types.ObjectId, ref: "Fixture" },
+    isDemo: { type: Boolean, default: false, index: true },
   },
   { timestamps: true },
 );

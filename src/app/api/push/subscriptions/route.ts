@@ -52,19 +52,25 @@ export async function POST(request: Request) {
   if (!parsed.success || !isAllowedPushEndpoint(parsed.data.endpoint))
     return NextResponse.json({ error: "Invalid push subscription." }, { status: 400 });
   await connectDb();
-  await PushSubscription.updateOne(
-    { endpoint: parsed.data.endpoint },
-    {
-      $set: {
-        userId: user.id,
-        keys: parsed.data.keys,
-        announcementsEnabled: parsed.data.announcementsEnabled,
-        remindersEnabled: parsed.data.remindersEnabled,
-        userAgent: request.headers.get("user-agent")?.slice(0, 300),
+  try {
+    await PushSubscription.updateOne(
+      { endpoint: parsed.data.endpoint, userId: user.id },
+      {
+        $setOnInsert: { userId: user.id },
+        $set: {
+          keys: parsed.data.keys,
+          announcementsEnabled: parsed.data.announcementsEnabled,
+          remindersEnabled: parsed.data.remindersEnabled,
+          userAgent: request.headers.get("user-agent")?.slice(0, 300),
+        },
       },
-    },
-    { upsert: true },
-  );
+      { upsert: true },
+    );
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === 11000)
+      return NextResponse.json({ error: "Push subscription is already in use." }, { status: 409 });
+    throw error;
+  }
   return NextResponse.json({ ok: true });
 }
 

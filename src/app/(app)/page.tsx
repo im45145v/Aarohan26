@@ -66,7 +66,7 @@ export default async function HomePage({
     .filter((event): event is (typeof events)[number] => Boolean(event));
   return (
     <div className="mx-auto flex max-w-[720px] flex-col gap-6">
-      <p className="text-accent text-[32px] leading-[1.5] font-extrabold tracking-[-1px]">
+      <p className="font-display text-accent text-[32px] leading-[1.5] tracking-[-1px]">
         {env.FEST_NAME}
       </p>
       <PhaseHero

@@ -1,15 +1,16 @@
 # AWS Amplify deployment
 
-> **Repository implementation is complete, but account-level deployment is not.**
-> AWS Amplify, SES, S3, Atlas, EventBridge, Secrets Manager, Razorpay live keys,
-> staging sign-off and production go-live must be performed and documented by the
-> named human owner. Local builds and tests are not deployment evidence.
+> **The framework version is compatible; deployment is not signed off.** The app
+> now uses Next.js 15.5.29, within AWS's published managed Amplify SSR support.
+> Amplify, SES, S3, Atlas, EventBridge, Secrets Manager, Razorpay live keys,
+> staging checks and production sign-off still require the human owner.
 
 ## Staging and production
 
 - Staging branch: `staging`; Razorpay Test keys; `ALLOW_MOCK_NOW=true`.
 - Production branch: `main`; Razorpay live keys; `ALLOW_MOCK_NOW=false`.
-- Build Node: `>=20.9`, pnpm 10. Amplify does not automatically expose build environment variables to the SSR runtime. The build writes only an explicit non-secret allowlist to `.env.production`, following the [Amplify SSR environment guide](https://docs.aws.amazon.com/amplify/latest/userguide/ssr-environment-variables.html). Secrets are fetched from Secrets Manager at server startup using the compute role; they are not written to build artifacts.
+- Build Node: `>=20.12`, pnpm 10. Amplify does not automatically expose build environment variables to the SSR runtime. The build writes only an explicit non-secret allowlist to `.env.production`, following the [Amplify SSR environment guide](https://docs.aws.amazon.com/amplify/hosting/userguide/ssr-environment-variables.html). Secrets are fetched from Secrets Manager at server startup using the compute role; they are not written to build artifacts.
+- **Hosting compatibility:** the app uses Next.js 15.5.29, within AWS's [published managed SSR support](https://docs.aws.amazon.com/amplify/hosting/userguide/ssr-amplify-support.html) for versions 12 through 15. The current build uses Next.js's default webpack behavior; verify the actual Amplify compute build, runtime secrets, supported framework features and staging checks before production.
 - The build installs development dependencies even when `NODE_ENV=production`,
   because the build-time authorization inventory guard uses Vitest and TypeScript.
 - AWS region: `ap-south-1`. Do not create secrets in `amplify.yml` or the repository.
@@ -19,13 +20,49 @@
 1. Create an Amplify app connected to the repository and add both branches.
 2. Create a DNS/custom domain and HTTPS certificate. Staging may use the Amplify domain.
 3. In AWS SES, verify the sending domain and `SES_FROM_EMAIL`, add DKIM/SPF, request production access, and keep staging recipients verified while in sandbox.
-4. Create `aarohan26-uploads-*` and `aarohan26-certificates-*` private buckets. Enable Block Public Access, SSE-S3/SSE-KMS, and lifecycle cleanup for unattached uploads after the configured fest-retention period.
+4. Create `aarohan26-uploads-*` and `aarohan26-certificates-*` private buckets. Enable Block Public Access and default SSE-S3 (or SSE-KMS if the matching KMS permissions are added). Configure a lifecycle rule for unattached temporary uploads; the retention script separately deletes attached ID uploads after the configured fest-retention period.
 5. Configure uploads-bucket CORS for the app origins with `PUT`, `Content-Type`, `Content-Length` and checksum headers. Certificate objects never need public CORS.
-6. Attach an Amplify compute role with only:
-   - `ses:SendEmail` on the verified identity ARN
-   - `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject` on the uploads and certificates bucket ARNs
-   - `secretsmanager:GetSecretValue` on this environment's runtime secret ARN; if it uses a customer-managed KMS key, grant `kms:Decrypt` on that key.
-7. Create a MongoDB Atlas cluster in `ap-south-1` (paid tier for backups). Use a least-privilege database user, TLS and a strong random password. Amplify has changing egress addresses: prefer a private-connectivity option when available; otherwise document the Atlas network policy trade-off and restrict to required networks rather than `0.0.0.0/0`.
+6. Attach a branch-scoped Amplify SSR compute role. The following is a template for the role's permissions policy; replace the placeholders and remove any statement for a service the branch does not use:
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       {
+         "Sid": "SendTransactionalEmail",
+         "Effect": "Allow",
+         "Action": "ses:SendEmail",
+         "Resource": "arn:aws:ses:ap-south-1:<ACCOUNT_ID>:identity/<VERIFIED_DOMAIN>"
+       },
+       {
+         "Sid": "UploadAndReadPrivateIdDocuments",
+         "Effect": "Allow",
+         "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+         "Resource": "arn:aws:s3:::<UPLOADS_BUCKET>/uploads/*"
+       },
+       {
+         "Sid": "ReadAndWritePrivateCertificates",
+         "Effect": "Allow",
+         "Action": ["s3:GetObject", "s3:PutObject"],
+         "Resource": "arn:aws:s3:::<CERTIFICATES_BUCKET>/certificates/*"
+       },
+       {
+         "Sid": "ReadThisEnvironmentRuntimeSecret",
+         "Effect": "Allow",
+         "Action": "secretsmanager:GetSecretValue",
+         "Resource": "arn:aws:secretsmanager:ap-south-1:<ACCOUNT_ID>:secret:aarohan26/<ENVIRONMENT>-*"
+       }
+     ]
+   }
+   ```
+
+   `s3:DeleteObject` is limited to ID-upload objects because upload replacement,
+   account deletion and retention remove those objects; certificate objects are
+   not deleted by the app. Do not grant `s3:ListBucket`. If using customer-managed
+   KMS keys, grant only the required key actions on that key and constrain them
+   with the relevant encryption context. Do not put static AWS access keys in
+   Amplify variables. See the [Amplify SSR compute role guidance](https://docs.aws.amazon.com/amplify/latest/userguide/amplify-SSR-compute-role.html).
+7. Create a MongoDB Atlas cluster in `ap-south-1` (paid tier for backups). Use a least-privilege database user, TLS and a strong random password. Atlas IP access lists are address/range based; do not assume Amplify SSR has a stable egress IP. Before production, choose and document a verified connectivity design: supported private connectivity for the selected Amplify/Atlas tiers, or a controlled fixed-egress proxy/NAT path. If neither is available, treat a broad Atlas allow-list as an explicit security exception requiring owner approval; do not silently use `0.0.0.0/0`.
 8. Create a separate Secrets Manager JSON secret per environment with required
    `MONGODB_URI`, `MONGODB_DB` and `AUTH_SECRET` fields. Add
    `ADMIN_BOOTSTRAP_EMAILS`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`,
@@ -45,6 +82,15 @@ instances; coordinate `AUTH_SECRET` and `CRON_SECRET` rotation to avoid breaking
 sessions or scheduled jobs. Validate this behavior in staging, including a
 failed secret read. Never grant the build role access merely to retrieve these
 runtime secrets.
+
+The retention utility is dry-run by default. After the fest-retention date, an
+authorised operator can run `pnpm retention -- --execute` from a protected
+operations environment with the correct database settings and upload-bucket
+permissions. Review the dry-run counts first. The operation is resumable: S3
+deletes are idempotent and database fields are unset only if they still match
+the values read for that record, so concurrent profile changes are preserved.
+Chat-body anonymisation remains disabled unless
+`RETENTION_ANONYMIZE_CHAT=true` is explicitly configured.
 
 Before deploying the community-channel unique index, inspect existing
 `announcements` and `poc` channels for duplicates. Reconcile any duplicate

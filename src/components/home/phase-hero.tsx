@@ -37,7 +37,7 @@ function Countdown({ ms }: { ms: number }) {
       ].map(([label, value]) => (
         <div
           key={label}
-          className="rounded-card border-hairline flex min-w-16 flex-col items-center border bg-white px-3 py-2"
+          className="rounded-card border-hairline flex min-w-16 flex-col items-center border bg-surface px-3 py-2"
         >
           <dd className="text-accent text-2xl leading-8 font-extrabold tabular-nums">{value}</dd>
           <dt className="text-muted text-xs">{label}</dt>

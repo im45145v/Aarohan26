@@ -14,7 +14,8 @@ import { User } from "@/models/User";
 vi.mock("server-only", () => ({}));
 import {
   changeStaffRole, createCompRegistration, exportStaffCsv, getStaffRegistration,
-  listCollegeFixtures, listStaffRegistrations,
+  getStaffTeam, listCollegeApprovalQueue, listCollegeFixtures, listCollegeSchedule,
+  listStaffRegistrations, listStaffTeams,
 } from "./staff";
 import { decideCollegeApproval } from "./registration";
 
@@ -117,6 +118,50 @@ describe.runIf(Boolean(uri))("staff role and approval transactions", () => {
     expect(exported.csv).toContain("Own participant");
     expect(exported.csv).not.toContain("Other participant");
     await expect(exportStaffCsv(poc, { collegeId: String(otherCollege._id) })).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("isolates team details, approval queues and schedules between colleges", async () => {
+    const otherCollege = new mongoose.Types.ObjectId();
+    const venueId = new mongoose.Types.ObjectId();
+    const suffix = randomUUID();
+    const base = {
+      sportId: new mongoose.Types.ObjectId(), category: "mixed", participation: "team",
+      teamMin: 1, teamMax: 3, feePaise: 0, feeUnit: "per_person", capacity: 10,
+      regOpenAt: new Date(Date.now() - 60_000), regCloseAt: new Date(Date.now() + 60_000),
+      rules: "Test rules", status: "open", collegeApproval: true,
+      slots: [{ start: new Date(Date.now() + 60_000), end: new Date(Date.now() + 120_000), venueId }],
+    };
+    const [ownEvent, otherEvent] = await Event.create([
+      { ...base, title: `Own ${suffix}`, slug: `own-${suffix}` },
+      { ...base, title: `Other ${suffix}`, slug: `other-${suffix}` },
+    ]);
+    const [own, other] = await User.create([
+      { email: `${randomUUID()}@example.test`, name: "Own member", collegeId },
+      { email: `${randomUUID()}@example.test`, name: "Other member", collegeId: otherCollege },
+    ]);
+    const [ownTeam, otherTeam] = await Team.create([
+      { eventId: ownEvent._id, collegeId, name: `Own team ${suffix}`, captainId: own._id,
+        inviteCode: randomUUID(), members: [{ userId: own._id, status: "joined" }],
+        status: "submitted", collegeApproval: { status: "pending" } },
+      { eventId: otherEvent._id, collegeId: otherCollege, name: `Other team ${suffix}`, captainId: other._id,
+        inviteCode: randomUUID(), members: [{ userId: other._id, status: "joined" }],
+        status: "submitted", collegeApproval: { status: "pending" } },
+    ]);
+    await Registration.create([
+      { userId: own._id, eventId: ownEvent._id, collegeId, teamId: ownTeam._id, status: "confirmed" },
+      { userId: other._id, eventId: otherEvent._id, collegeId: otherCollege, teamId: otherTeam._id, status: "confirmed" },
+    ]);
+    const poc = { id: String(managerId), roles: [{ role: "college_poc" as const, collegeId }] };
+    const rows = await listStaffTeams(poc, { q: suffix });
+    expect(rows.rows.map((row) => row.id)).toEqual([String(ownTeam._id)]);
+    expect((await getStaffTeam(poc, String(ownTeam._id))).id).toBe(String(ownTeam._id));
+    await expect(getStaffTeam(poc, String(otherTeam._id))).rejects.toMatchObject({ status: 403 });
+    const queue = await listCollegeApprovalQueue(poc);
+    expect(queue.map((row) => row.id)).toContain(String(ownTeam._id));
+    expect(queue.map((row) => row.id)).not.toContain(String(otherTeam._id));
+    const schedule = await listCollegeSchedule(poc);
+    expect(schedule.map((row) => row.event)).toContain(ownEvent.title);
+    expect(schedule.map((row) => row.event)).not.toContain(otherEvent.title);
   });
 
   it("audits scoped role grants and prevents removing the only active admin", async () => {

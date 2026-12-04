@@ -12,6 +12,11 @@ const CHROME_ASSETS = [
   "/maps/campus.svg",
 ];
 const revision = process.env.GIT_COMMIT_SHA ?? crypto.randomUUID();
+const s3Origins = process.env.APP_AWS_REGION
+  ? [process.env.S3_BUCKET_UPLOADS, process.env.S3_BUCKET_CERTIFICATES]
+      .filter((bucket): bucket is string => Boolean(bucket))
+      .map((bucket) => `https://${bucket}.s3.${process.env.APP_AWS_REGION}.amazonaws.com`)
+  : [];
 
 // Allow-list for the precache: Next.js build chrome (JS, CSS, fonts), icons and the manifest.
 const SHELL_ASSET = /^\/_next\/static\/|^\/icons\/|^\/manifest\.webmanifest$/;
@@ -40,13 +45,14 @@ const nextConfig: NextConfig = {
     const csp = [
       "default-src 'self'",
       "base-uri 'self'",
+      "form-action 'self' https://checkout.razorpay.com https://api.razorpay.com",
       "object-src 'none'",
       "frame-ancestors 'none'",
       "frame-src 'self' https://checkout.razorpay.com https://api.razorpay.com",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://checkout.razorpay.com",
+      "script-src 'self' 'unsafe-inline' https://checkout.razorpay.com",
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob: https://*.amazonaws.com",
-      "connect-src 'self' https://*.ably.io wss://*.ably.io https://checkout.razorpay.com https://api.razorpay.com https://*.amazonaws.com",
+      `img-src 'self' data: blob: ${s3Origins.join(" ")}`,
+      `connect-src 'self' https://rest.ably.io https://realtime.ably.io wss://realtime.ably.io https://*.ably-realtime.com wss://*.ably-realtime.com https://checkout.razorpay.com https://api.razorpay.com ${s3Origins.join(" ")}`,
       "font-src 'self'",
       "worker-src 'self' blob:",
     ].join("; ");
@@ -57,7 +63,10 @@ const nextConfig: NextConfig = {
           { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Permissions-Policy", value: "camera=(self), geolocation=(), microphone=(), payment=(self)" },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(self), geolocation=(), microphone=(), payment=(self)",
+          },
           { key: "X-Frame-Options", value: "DENY" },
           ...(process.env.NODE_ENV === "production" && process.env.CSP_REPORT_ONLY !== "true"
             ? [{ key: "Content-Security-Policy", value: csp }]

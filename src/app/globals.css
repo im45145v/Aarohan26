@@ -1,40 +1,52 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/*
- * Design tokens: the ONLY place colours, radii, shadows and font settings are defined.
- * Re-theme by editing this block. Names follow skills/event-app-design-style/SKILL.md section 2.
- */
+/* Design tokens: the only place colours, radii, shadows and font settings are defined. */
 :root {
-  /* TODO brand colour: placeholder accent (hue 224). 6.6:1 on white, 6.2:1 with --on-accent text. */
-  --accent: #2251d3;
-  --accent-strong: #1641b6;
-  --accent-hover: #1e47b8;
-  --accent-soft: #d1dcfa;
-  --accent-wash: #dee6fc;
+  --arena: #212629;
+  --paper: #f2f0e8;
+  --ink: #1a1e20;
+  --ink-secondary: #4c5357;
+  --court-blue: var(--accent);
+  --court-blue-hover: #10477f;
+  --field-green: #245f22;
+  --trophy-gold: #b8913a;
+  --trophy-gold-text: #d9bc72;
+  --ribbon-1: #d0321f;
+  --ribbon-2: #e3a21a;
+  --ribbon-3: #2f8f3a;
+  --ribbon-4: #de5d9c;
+  --ribbon-5: #1f9a9a;
+
+  /* Court Blue is a fill; accessible accent text uses a lighter blue. */
+  --accent: #1557a0;
+  --accent-text: #9bc7f4;
+  --accent-strong: #b7d6fa;
+  --accent-hover: var(--court-blue-hover);
+  --accent-soft: #30455a;
+  --accent-wash: #2a3948;
   --on-accent: #ffffff;
-  --tint: #edf1fd;
+  --tint: #303a40;
 
-  /* Neutrals tinted toward the accent hue */
-  --fg: #0e1425;
-  --fg-strong: #0a101f;
-  --muted: #4f5972;
-  --hairline: rgba(14, 24, 60, 0.1);
-  --input-border: #d9dde8;
-  --panel: #f7f8fa;
-  --surface: #ffffff;
+  --fg: var(--paper);
+  --fg-strong: #ffffff;
+  --muted: #c7d0d5;
+  --hairline: rgba(242, 240, 232, 0.16);
+  --input-border: #748189;
+  --panel: #282f33;
+  --surface: #2b3338;
 
-  /* Fixed meaning colours (not brand) */
-  --live: #d7282b;
-  --live-bg: #fff0f0;
-  --error: #b42124;
-  --success: #00791f;
-  --success-bg: #d5f4dd;
+  --live: #ff9696;
+  --live-fill: #a51f2b;
+  --live-bg: #462b2f;
+  --error: #ff9696;
+  --success: #a0e8ae;
+  --success-bg: #1f3a2a;
   --featured: #ffa366;
-  --offline: #b34700;
-  --offline-bg: #fff0e6;
+  --offline: #ffc477;
+  --offline-bg: #3f3327;
 
-  /* Category pastels: fills only, never text. Dark --fg-strong text on each is above 4.5:1. */
+  /* Category pastels are fills; pair them with Ink text. */
   --cat-1: #fbd0ed;
   --cat-2: #fbf5d0;
   --cat-3: #fbe7d0;
@@ -45,16 +57,15 @@
   --cat-8: #fbd0d3;
   --cat-9: #d0fbf0;
 
-  /* Surfaces */
-  --page-from: #f4f7ff;
-  --page-to: #dfe8ff;
-  --hero-from: #f7f9ff;
-  --hero-to: #f1f5ff;
-  --glass: rgba(255, 255, 255, 0.75);
-  --glass-solid: #ffffff;
+  --hero-from: #303a40;
+  --hero-to: #282f33;
+  --hero-border: rgba(255, 255, 255, 0.22);
+  --print-border: rgba(26, 30, 32, 0.16);
+  --glass: rgba(33, 38, 41, 0.88);
+  --glass-solid: #282f33;
   --glass-blur: 8px;
-  --scrim: rgba(0, 0, 0, 0.64);
-  --skeleton: rgba(10, 16, 31, 0.07);
+  --scrim: rgba(0, 0, 0, 0.68);
+  --skeleton: rgba(242, 240, 232, 0.1);
 
   /* Radii */
   --radius-tag: 4px;
@@ -63,15 +74,16 @@
   --radius-sheet: 16px;
 
   /* Shadows */
-  --shadow-float: 0 1px 3px rgba(14, 24, 60, 0.1), 0 1px 2px rgba(14, 24, 60, 0.1);
-  --shadow-bar-up: 0 -1px 4px rgba(0, 0, 0, 0.06);
+  --shadow-float: 0 1px 3px rgba(0, 0, 0, 0.32), 0 1px 2px rgba(0, 0, 0, 0.24);
+  --shadow-bar-up: 0 -1px 4px rgba(0, 0, 0, 0.2);
 
   /* Layout and motion */
   --header-h: 56px;
   --nav-h: 65px;
   --tabbar-h: 64px;
   --duration: 150ms;
-  --font-sans: var(--font-poppins), system-ui, sans-serif;
+  --font-display: var(--font-anton), Impact, sans-serif;
+  --font-sans: var(--font-montserrat), system-ui, sans-serif;
 }
 
 @theme inline {
@@ -80,9 +92,18 @@
   --color-muted: var(--muted);
   --color-hairline: var(--hairline);
   --color-input-border: var(--input-border);
-  --color-accent: var(--accent);
+  --color-accent: var(--accent-text);
   --color-accent-strong: var(--accent-strong);
   --color-accent-hover: var(--accent-hover);
+  --color-court-blue: var(--court-blue);
+  --color-court-blue-hover: var(--court-blue-hover);
+  --color-field-green: var(--field-green);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-trophy-gold: var(--trophy-gold);
+  --color-trophy-gold-text: var(--trophy-gold-text);
+  --color-live-fill: var(--live-fill);
   --color-accent-soft: var(--accent-soft);
   --color-accent-wash: var(--accent-wash);
   --color-on-accent: var(--on-accent);
@@ -109,16 +130,16 @@
   --color-skeleton: var(--skeleton);
 
   /* shadcn/ui aliases onto the semantic tokens */
-  --color-background: var(--panel);
+  --color-background: var(--arena);
   --color-foreground: var(--fg);
-  --color-primary: var(--accent);
+  --color-primary: var(--court-blue);
   --color-primary-foreground: var(--on-accent);
-  --color-secondary: var(--surface);
+  --color-secondary: var(--panel);
   --color-secondary-foreground: var(--fg-strong);
   --color-destructive: var(--live);
   --color-border: var(--hairline);
   --color-input: var(--input-border);
-  --color-ring: var(--accent);
+  --color-ring: var(--accent-text);
   --color-popover: var(--surface);
   --color-popover-foreground: var(--fg);
   --color-card: var(--surface);
@@ -140,6 +161,7 @@
 
   html {
     -webkit-text-size-adjust: 100%;
+    color-scheme: dark;
   }
 
   body {
@@ -148,14 +170,41 @@
     font-family: var(--font-sans);
     font-size: 14px;
     line-height: 20px;
-    background: linear-gradient(to top, var(--page-to), var(--page-from) 80%) fixed;
+    background: var(--arena);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--accent-text);
     outline-offset: 2px;
+  }
+
+  input,
+  select,
+  textarea {
+    color: var(--fg);
+    background-color: var(--surface);
+    border-color: var(--input-border);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--muted);
+    opacity: 0.8;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--court-blue);
+  }
+
+  :where(h1:not(.text-base), h2:not(.text-xs)) {
+    font-family: var(--font-display);
+    font-size: 20px;
+    font-weight: 400;
+    line-height: 1;
+    text-transform: uppercase;
   }
 }
 
@@ -175,8 +224,15 @@
 
   .hero-card {
     background: linear-gradient(to top, var(--hero-from) 20%, var(--hero-to));
-    border: 1px solid var(--hairline);
+    border: 1px solid var(--hero-border);
     border-radius: var(--radius-hero);
+    color: var(--on-accent);
+  }
+
+  .font-display {
+    font-family: var(--font-display);
+    font-weight: 400;
+    text-transform: uppercase;
   }
 
   .press {
@@ -193,6 +249,17 @@
   .pulse {
     animation: pulse 1.6s ease-in-out infinite;
   }
+}
+
+.ribbon {
+  background: linear-gradient(
+    90deg,
+    var(--ribbon-1) 0 20%,
+    var(--ribbon-2) 0 40%,
+    var(--ribbon-3) 0 60%,
+    var(--ribbon-4) 0 80%,
+    var(--ribbon-5) 0 100%
+  );
 }
 
 @keyframes pulse {
@@ -213,5 +280,28 @@
 
   .press:active {
     transform: none;
+  }
+}
+
+@media print {
+  body {
+    background: var(--paper);
+    color: var(--ink);
+  }
+
+  .glass,
+  nav {
+    display: none !important;
+  }
+
+  .print-light {
+    border-color: var(--print-border);
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: none;
+  }
+
+  .print-light * {
+    color: var(--ink);
   }
 }

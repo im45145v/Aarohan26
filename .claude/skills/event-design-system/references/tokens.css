@@ -1,0 +1,19 @@
+/* Drop into globals.css (adapt to Tailwind version/shadcn variable names in the repo). */
+:root {
+  --arena: #212629;
+  --court-blue: #1557a0;
+  --field-green: #245f22;
+  --paper: #f2f0e8;
+  --trophy-gold: #b8913a;
+  --ink: #1a1e20;
+  --ink-secondary: #4c5357;
+  --ribbon-1: #d0321f; --ribbon-2: #e3a21a; --ribbon-3: #2f8f3a;
+  --ribbon-4: #de5d9c; --ribbon-5: #1f9a9a;
+  --font-display: var(--font-anton), "Anton", Impact, sans-serif;
+  --font-text: var(--font-montserrat), "Montserrat", system-ui, sans-serif;
+}
+/* Dark is the default theme; light is for print only */
+body { background: var(--arena); color: #fff; font-family: var(--font-text); font-size: 14px; line-height: 1.6; }
+.print-light { background: var(--paper); color: var(--ink); }
+.font-display { font-family: var(--font-display); text-transform: uppercase; }
+.ribbon { background: linear-gradient(90deg, var(--ribbon-1) 0 20%, var(--ribbon-2) 0 40%, var(--ribbon-3) 0 60%, var(--ribbon-4) 0 80%, var(--ribbon-5) 0 100%); }

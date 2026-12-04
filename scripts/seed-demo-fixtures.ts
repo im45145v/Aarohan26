@@ -123,7 +123,7 @@ export async function seedDemoFixtures(fest: Fest) {
   });
   const event = await Event.findOneAndUpdate(
     { slug: eventData.slug },
-    { $setOnInsert: eventData },
+    { $setOnInsert: { ...eventData, isDemo: true } },
     { upsert: true, returnDocument: "after" },
   );
   const existing = await Fixture.countDocuments({ eventId: event._id });
@@ -152,6 +152,7 @@ export async function seedDemoFixtures(fest: Fest) {
           name: `Demo captain ${index + 1}`,
           collegeId: college._id,
           roles: [{ role: "participant" }],
+          isDemo: true,
         },
       },
       { upsert: true, returnDocument: "after" },
@@ -166,11 +167,17 @@ export async function seedDemoFixtures(fest: Fest) {
           captainId: user._id,
           inviteCode: `DEMOFIX${index + 1}`,
           status: "confirmed",
+          isDemo: true,
         },
       },
       { upsert: true, returnDocument: "after" },
     );
     seeds.push({ id: String(team._id), label: name, collegeId: String(college._id) });
   }
-  await Fixture.insertMany(demoBracket(seeds, String(event._id), String(venue._id), fest));
+  await Fixture.insertMany(
+    demoBracket(seeds, String(event._id), String(venue._id), fest).map((fixture) => ({
+      ...fixture,
+      isDemo: true,
+    })),
+  );
 }

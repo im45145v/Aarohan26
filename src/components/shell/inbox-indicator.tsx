@@ -32,7 +32,7 @@ export function InboxIndicator() {
     <Link href="/inbox" className="relative inline-flex min-h-11 min-w-11 items-center justify-center" aria-label={`Inbox${unread ? `, ${unread} unread` : ""}`}>
       <Bell className="size-4" />
       {unread > 0 && (
-        <span className="bg-accent text-on-accent absolute top-0 right-0 min-w-4 rounded-full px-1 text-center text-[10px] font-bold tabular-nums">
+        <span className="bg-court-blue text-on-accent absolute top-0 right-0 min-w-4 rounded-full px-1 text-center text-[10px] font-bold tabular-nums">
           {unread > 9 ? "9+" : unread}
         </span>
       )}

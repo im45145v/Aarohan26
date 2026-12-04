@@ -47,6 +47,7 @@ const schema = new Schema(
       index: true,
     },
     featured: { type: Boolean, default: false },
+    isDemo: { type: Boolean, default: false, index: true },
   },
   { timestamps: true },
 );

@@ -436,9 +436,11 @@ export async function getStaffRegistration(actor: AuthzUser, idInput: unknown) {
     eventId: String(row.eventId),
     collegeId: String(row.collegeId),
   });
-  const includePayment = isAdmin(actor) || hasRole(actor, "college_poc");
+  const includePayment = can(actor, "export:college", {
+    collegeId: row.collegeId ? String(row.collegeId) : undefined,
+  });
   const [hydrated] = await hydrateRegistrations([row as any], includePayment);
-  return hydrated;
+  return includePayment ? hydrated : { ...hydrated, paidAt: null };
 }
 
 export async function listStaffEvents(actor: AuthzUser, rawInput: unknown = {}) {
@@ -613,7 +615,9 @@ export async function getStaffTeam(actor: AuthzUser, idInput: unknown) {
       .select("name email phone gender programme batch rollNumber tshirtSize")
       .lean(),
   ]);
-  const includePayment = isAdmin(actor) || hasRole(actor, "college_poc");
+  const includePayment = can(actor, "export:college", {
+    collegeId: team.collegeId ? String(team.collegeId) : undefined,
+  });
   const orders = includePayment
     ? await Order.find({
         _id: { $in: (registrations as any[]).map((row) => row.orderId).filter(Boolean) },

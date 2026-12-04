@@ -98,7 +98,7 @@ export function TicketList({ timezone }: { timezone: string }) {
             errorCorrectionLevel: "H",
             margin: 2,
             width: 240,
-            color: { dark: "#111827", light: "#ffffff" },
+            color: { dark: "#1a1e20", light: "#ffffff" },
           });
           return [ticket.registrationId, value] as const;
         } catch {
@@ -123,7 +123,7 @@ export function TicketList({ timezone }: { timezone: string }) {
   }
   return (
     <div className="space-y-4">
-      {!online && <p className="rounded-pill bg-offline text-offline-ink inline-flex min-h-9 items-center px-3 text-sm font-semibold">Offline · saved tickets</p>}
+      {!online && <p className="rounded-pill bg-offline-bg text-offline inline-flex min-h-9 items-center px-3 text-sm font-semibold">Offline · saved tickets</p>}
       {tickets.map((ticket) => (
         <article key={ticket.registrationId} className="ticket-card rounded-card bg-tint overflow-hidden border">
           <div className="p-4 sm:p-5">

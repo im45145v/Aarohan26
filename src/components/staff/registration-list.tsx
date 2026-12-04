@@ -88,7 +88,7 @@ export function RegistrationList({
             </select>
           </label>
         )}
-        <button className="bg-accent text-on-accent min-h-10 self-end rounded-full px-4 text-sm font-bold">Apply filters</button>
+        <button className="bg-court-blue text-on-accent min-h-10 self-end rounded-full px-4 text-sm font-bold">Apply filters</button>
       </form>
 
       <p className="text-muted text-sm">{total} registration{total === 1 ? "" : "s"} · page {page} of {pages}</p>

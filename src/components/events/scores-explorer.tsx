@@ -133,7 +133,7 @@ export function ScoresExplorer() {
 
   function card(fixture: Fixture) {
     const venue = fixture.slot?.venueId && data?.venueSlugs?.[fixture.slot.venueId];
-    return <article key={fixture._id} className="space-y-2 rounded-lg border border-hairline bg-white p-4">
+    return <article key={fixture._id} className="space-y-2 rounded-lg border border-hairline bg-surface p-4">
       <div className="flex flex-wrap justify-between gap-2 text-xs">
         <span className={fixture.status === "live" && !stale ? "font-bold text-live" : "text-muted"}>
           {fixture.status === "live" && stale ? "Last reported live" : fixture.status.toUpperCase()}
@@ -157,7 +157,7 @@ export function ScoresExplorer() {
     </div>
     <div className="bg-tint flex flex-wrap gap-1 rounded-xl p-1" role="tablist">
       {tabs.map((name) => <button key={name} type="button" role="tab" aria-selected={tab === name}
-        onClick={() => setTab(name)} className={`min-h-11 flex-1 rounded-lg px-2 text-sm ${tab === name ? "bg-white font-bold text-accent" : "text-muted"}`}>{name}</button>)}
+        onClick={() => setTab(name)} className={`min-h-11 flex-1 rounded-lg px-2 text-sm ${tab === name ? "bg-surface font-bold text-accent" : "text-muted"}`}>{name}</button>)}
     </div>
     {tab !== "Medals" && <div className="flex flex-wrap gap-3">
       <label className="block text-sm">Event
@@ -198,16 +198,22 @@ export function ScoresExplorer() {
     </div>}
     {tab === "Medals" ? <div className="space-y-2">
       <button type="button" className="min-h-11 text-accent" onClick={() => setPointsView(!pointsView)}>{pointsView ? "Rank by medals" : "Rank by points"}</button>
-      {tally.map((row) => <article key={row.collegeId} className={`rounded-lg border bg-white p-4 ${personal?.collegeIds.includes(row.collegeId) ? "border-accent" : "border-hairline"}`}>
+      {tally.map((row) => <article key={row.collegeId} className={`rounded-lg border bg-surface p-4 ${personal?.collegeIds.includes(row.collegeId) ? "border-accent" : "border-hairline"}`}>
         <strong>{data?.collegeNames[row.collegeId] ?? "College"}</strong>
         {personal?.collegeIds.includes(row.collegeId) && <span className="ml-2 text-sm font-semibold text-accent">Your college</span>}
-        <p className="text-muted text-sm">{row.gold} gold · {row.silver} silver · {row.bronze} bronze · {row.points} points</p>
+        <p className="text-muted text-sm">
+          <span className="text-trophy-gold-text font-bold">{row.gold} gold</span>
+          {" · "}{row.silver} silver · {row.bronze} bronze · {row.points} points
+        </p>
         <details className="mt-2 text-sm">
           <summary className="min-h-11 cursor-pointer py-3 font-semibold text-accent">Events behind these medals</summary>
           <ul className="space-y-1">
             {collegeMedals(data?.results ?? [], row.collegeId).map((medal, index) =>
               <li key={`${medal.eventId}-${medal.rank}-${index}`}>
-                {["", "Gold", "Silver", "Bronze"][medal.rank]} · {data?.eventNames[medal.eventId] ?? "Event"}
+                <span className={medal.rank === 1 ? "text-trophy-gold-text font-bold" : ""}>
+                  {["", "Gold", "Silver", "Bronze"][medal.rank]}
+                </span>{" "}
+                · {data?.eventNames[medal.eventId] ?? "Event"}
               </li>,
             )}
           </ul>

@@ -27,7 +27,7 @@ export default async function CollegeParticipantsPage({
           <h2 className="text-xl font-bold">College participants</h2>
           <p className="text-muted mt-1 text-sm">Why you can see this: your database role grant scopes every row to your college. No ID uploads or emergency contacts are included.</p>
         </div>
-        <a className="bg-accent text-on-accent min-h-11 inline-flex items-center rounded-full px-4 text-sm font-bold" href={`/api/staff/export?${exportParams}`}>Export my college CSV</a>
+        <a className="bg-court-blue text-on-accent min-h-11 inline-flex items-center rounded-full px-4 text-sm font-bold" href={`/api/staff/export?${exportParams}`}>Export my college CSV</a>
       </div>
       <div className="mt-5">
         <RegistrationList

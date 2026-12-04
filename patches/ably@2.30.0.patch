@@ -1,0 +1,56 @@
+diff --git a/build/ably.js b/build/ably.js
+index 26d0ff25d13f257a5a35f50ffe8a9f284edac99c..74229fea409725461da371ffeb3b57070d307130 100644
+--- a/build/ably.js
++++ b/build/ably.js
+@@ -291,15 +291,12 @@ function withHelpHref(err) {
+ }
+ var ErrorInfo = class _ErrorInfo extends Error {
+   constructor(messageOrValues, code, statusCode, cause, detail) {
+-    var __super = (...args) => {
+-      super(...args);
+-    };
+     if (typeof messageOrValues === "object") {
+       const values = messageOrValues;
+       if (typeof values.message !== "string" || typeof values.code !== "number" || typeof values.statusCode !== "number" || !isNil(values.detail) && (typeof values.detail !== "object" || Array.isArray(values.detail))) {
+         throw new Error("ErrorInfo: invalid values: " + Platform.Config.inspect(values));
+       }
+-      __super(values.message);
++      super(values.message);
+       if (typeof Object.setPrototypeOf !== "undefined") {
+         Object.setPrototypeOf(this, _ErrorInfo.prototype);
+       }
+@@ -308,7 +305,7 @@ var ErrorInfo = class _ErrorInfo extends Error {
+       this.detail = values.detail;
+       Object.assign(this, values);
+     } else {
+-      __super(messageOrValues);
++      super(messageOrValues);
+       if (typeof Object.setPrototypeOf !== "undefined") {
+         Object.setPrototypeOf(this, _ErrorInfo.prototype);
+       }
+@@ -341,15 +338,12 @@ var ErrorInfo = class _ErrorInfo extends Error {
+ };
+ var PartialErrorInfo = class _PartialErrorInfo extends Error {
+   constructor(messageOrValues, code, statusCode, cause, detail) {
+-    var __super = (...args) => {
+-      super(...args);
+-    };
+     if (typeof messageOrValues === "object") {
+       const values = messageOrValues;
+       if (typeof values.message !== "string" || !isNil(values.code) && typeof values.code !== "number" || !isNil(values.statusCode) && typeof values.statusCode !== "number" || !isNil(values.detail) && (typeof values.detail !== "object" || Array.isArray(values.detail))) {
+         throw new Error("PartialErrorInfo: invalid values: " + Platform.Config.inspect(values));
+       }
+-      __super(values.message);
++      super(values.message);
+       if (typeof Object.setPrototypeOf !== "undefined") {
+         Object.setPrototypeOf(this, _PartialErrorInfo.prototype);
+       }
+@@ -358,7 +352,7 @@ var PartialErrorInfo = class _PartialErrorInfo extends Error {
+       this.detail = values.detail;
+       Object.assign(this, values);
+     } else {
+-      __super(messageOrValues);
++      super(messageOrValues);
+       if (typeof Object.setPrototypeOf !== "undefined") {
+         Object.setPrototypeOf(this, _PartialErrorInfo.prototype);
+       }

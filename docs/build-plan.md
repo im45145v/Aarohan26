@@ -6,7 +6,10 @@ This plan has **11 steps**. Each step is one self-contained prompt for GitHub Co
 
 - `skills/event-app-ux-philosophy/SKILL.md`: what screens exist, offline-first, phase-based Home.
 - `skills/event-app-design-style/SKILL.md`: colours, type, components, motion.
+- `skills/event-design-system/SKILL.md`: Aarohan-specific brand colors, typography, and dark-first UI rules. It takes precedence over the portable visual guide wherever they conflict.
 - `skills/event-registration-and-payments/SKILL.md`: accounts, registration, teams, checkout, webhooks, QR check-in, organiser tools, privacy.
+
+The original Step 1 entry records the light starter theme. The cross-cutting theme retrofit in `docs/progress.md` supersedes that visual baseline: use Arena Charcoal with Anton/Montserrat for current and future UI work.
 
 ## How to use this plan with Copilot
 
@@ -674,7 +677,7 @@ Acceptance criteria: a manager creates a bracket, scores a match and a signed-ou
 **Goal.** A staging and a production deployment on AWS, scheduled jobs wired, security and privacy hardened, and a rehearsed go-live.
 
 ```text
-You are building step 11 of 11 of the Aarohan26 app. Steps 1-10 are done. Work only on step 11: deployment and hardening. Do not add features.
+You are building step 11 of 11 of the Aarohan26 app. Work only on step 11: deployment and hardening. Check docs/progress.md for incomplete acceptance criteria from earlier steps; do not assume they are done. Do not add features.
 
 Read first:
 1. AGENTS.md, .github/copilot-instructions.md, docs/progress.md
@@ -684,7 +687,7 @@ Read first:
 5. Official docs (read, do not guess): AWS Amplify Hosting SSR support https://docs.aws.amazon.com/amplify/latest/userguide/ssr-amplify-support.html, Amplify environment variables https://docs.aws.amazon.com/amplify/latest/userguide/environment-variables.html, SES production access https://docs.aws.amazon.com/ses/latest/dg/request-production-access.html, S3 presigned URLs, EventBridge Scheduler https://docs.aws.amazon.com/scheduler/latest/UserGuide/what-is-scheduler.html, MongoDB Atlas docs https://www.mongodb.com/docs/atlas/, Razorpay go-live checklist (in the Razorpay docs).
 
 Do this:
-- Amplify: add amplify.yml (corepack/pnpm install and build with the Node version in package.json "engines"). Follow the Amplify docs for passing environment variables to the SSR runtime (a known gotcha is that server code may not see Amplify console variables unless they are written into the build environment as the docs describe); note that Amplify reserves env var names starting with "AWS" (that is why the app uses APP_AWS_*; verify in the docs). Production uses the Amplify compute/service role for SES and S3, not access keys: write the minimum IAM policy (ses:SendEmail on the verified identity; s3:GetObject/PutObject on the two buckets only) into docs/deploy.md. Region ap-south-1 where the service supports it. Two environments: staging (branch "staging", Razorpay Test keys, ALLOW_MOCK_NOW=true) and production (branch "main", ALLOW_MOCK_NOW=false).
+- Amplify: add amplify.yml (corepack/pnpm install and build with the Node version in package.json "engines"). Follow the Amplify docs for passing environment variables to the SSR runtime (a known gotcha is that server code may not see Amplify console variables unless they are written into the build environment as the docs describe); note that Amplify reserves env var names starting with "AWS" (that is why the app uses APP_AWS_*; verify in the docs). Production uses the Amplify compute/service role for SES and S3, not access keys: write the minimum IAM policy (ses:SendEmail on the verified identity; s3:GetObject/PutObject on required object prefixes, and s3:DeleteObject only on the uploads prefix needed for ID deletion) into docs/deploy.md. Region ap-south-1 where the service supports it. Two environments: staging (branch "staging", Razorpay Test keys, ALLOW_MOCK_NOW=true) and production (branch "main", Razorpay live keys, ALLOW_MOCK_NOW=false).
 - AWS setup guide in docs/deploy.md (commands or console steps, no secrets): SES domain identity with DKIM/SPF and a request for production access (sandbox only sends to verified addresses); two private S3 buckets with Block Public Access, default encryption, CORS only for our origin on the uploads bucket, and a lifecycle rule that deletes ID uploads a set number of days after the fest; Atlas cluster in AWS ap-south-1 with a least-privilege database user, backups enabled (free shared tiers have no backups: use a paid tier for the fest or schedule an export to S3), and the network access decision (Amplify SSR has no fixed egress IP, so document the trade-off: strong credentials + TLS + an allow-list that fits, or a private-connectivity option if your tier supports it; verify current options).
 - Scheduled jobs: wire EventBridge Scheduler (or a tiny scheduled Lambda that does an HTTPS POST) to call /api/cron/expire-holds (every minute), /api/cron/reconcile (every 10 minutes), /api/cron/reminders (every minute) and /api/cron/publish-announcements (every minute) with the CRON_SECRET header. Document the exact setup in docs/deploy.md and make every cron route idempotent and safe to overlap.
 - Razorpay go-live in docs/deploy.md: swap to live keys, set the production webhook URL and secret, subscribe to the events used in step 5, run the Razorpay go-live checklist, do a real small payment and a real refund, and confirm webhook delivery and reconciliation.

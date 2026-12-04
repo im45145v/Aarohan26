@@ -75,6 +75,11 @@ describe("authorisation matrix", () => {
     expect(can(pocA, "checkin:list", { collegeId: "A" })).toBe(true);
     expect(can(pocA, "checkin:list", { collegeId: "B" })).toBe(false);
     expect(can(pocA, "nudge:send", { collegeId: "B" })).toBe(false);
+    for (const action of ["registration:list", "checkin:list", "export:college", "nudge:send",
+      "registration:approve-college", "team:approve-college"] as const) {
+      expect(can(pocA, action, { collegeId: "B", collegeApproval: true }), action).toBe(false);
+      expect(can(pocA, action, { collegeId: "A", collegeApproval: true }), action).toBe(true);
+    }
   });
 
   it("keeps certificates owned by one participant", () => {

@@ -63,7 +63,7 @@ export function EventContentForm({
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          className="bg-accent text-on-accent min-h-11 rounded-full px-4 text-sm font-bold"
+          className="bg-court-blue text-on-accent min-h-11 rounded-full px-4 text-sm font-bold"
           disabled={busy}
           onClick={() => save()}
         >

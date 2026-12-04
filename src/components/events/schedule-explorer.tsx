@@ -481,7 +481,7 @@ export function ScheduleExplorer({ initial, initialView, initialDay, allowMockNo
         <div className="overflow-x-auto">
           <div className="mb-3 flex justify-end gap-2">
             {[1, 2].map((zoom) => (
-              <button key={zoom} type="button" aria-pressed={timelineZoom === zoom} onClick={() => setTimelineZoom(zoom as 1 | 2)} className={`min-h-11 rounded-full px-4 text-sm font-semibold ${timelineZoom === zoom ? "bg-accent text-on-accent" : "bg-surface border"}`}>
+              <button key={zoom} type="button" aria-pressed={timelineZoom === zoom} onClick={() => setTimelineZoom(zoom as 1 | 2)} className={`min-h-11 rounded-full px-4 text-sm font-semibold ${timelineZoom === zoom ? "bg-court-blue text-on-accent" : "bg-surface border"}`}>
                 {zoom}×
               </button>
             ))}
@@ -506,7 +506,7 @@ export function ScheduleExplorer({ initial, initialView, initialDay, allowMockNo
                     const end = new Date(slot.end).getTime();
                     const top = Math.max(0, ((start - slotStart) / (timelineEnd - slotStart)) * 100);
                     const height = Math.max(7, ((end - start) / (timelineEnd - slotStart)) * 100);
-                    return <Link key={`${event.id}:${slot.start}`} href={`/events/${event.slug}`} className="rounded-card absolute right-1 left-1 z-[1] overflow-hidden border p-2 text-xs font-semibold shadow-sm" style={{ top: `${top}%`, height: `${height}%`, backgroundColor: `var(--${event.sport.colorKey}, var(--tint))` }}>
+                    return <Link key={`${event.id}:${slot.start}`} href={`/events/${event.slug}`} className="rounded-card text-ink absolute right-1 left-1 z-[1] overflow-hidden border p-2 text-xs font-semibold shadow-sm" style={{ top: `${top}%`, height: `${height}%`, backgroundColor: `var(--${event.sport.colorKey}, var(--tint))` }}>
                       <span className="block truncate">{event.title}</span>
                       <span className="block truncate text-[10px] font-medium">{formatEventTime(slot.start, bundle.festSettings.timezone)}–{formatEventTime(slot.end, bundle.festSettings.timezone)}</span>
                     </Link>;
@@ -514,7 +514,7 @@ export function ScheduleExplorer({ initial, initialView, initialDay, allowMockNo
                 </section>
               );
             })}
-            {nowInTimeline && <div id="timeline-now" className="pointer-events-none absolute right-0 left-16 z-20 border-t-2 border-live" style={{ top: `${((now.getTime() - slotStart) / (timelineEnd - slotStart)) * 100}%` }}><span className="bg-live text-white absolute -top-3 left-0 rounded px-1 text-[10px]">NOW</span></div>}
+            {nowInTimeline && <div id="timeline-now" className="pointer-events-none absolute right-0 left-16 z-20 border-t-2 border-live" style={{ top: `${((now.getTime() - slotStart) / (timelineEnd - slotStart)) * 100}%` }}><span className="bg-live-fill text-white absolute -top-3 left-0 rounded px-1 text-[10px]">NOW</span></div>}
           </div>
         </div>
       )}
@@ -584,7 +584,7 @@ export function ScheduleExplorer({ initial, initialView, initialDay, allowMockNo
       {(view === "list" || view === "timeline") && (
         <button
           type="button"
-          className="bg-accent text-on-accent fixed right-4 bottom-24 z-20 min-h-11 rounded-full px-4 text-sm font-bold shadow-lg"
+          className="bg-court-blue text-on-accent fixed right-4 bottom-24 z-20 min-h-11 rounded-full px-4 text-sm font-bold shadow-lg"
           onClick={() => {
             if (view === "timeline") document.getElementById("timeline-now")?.scrollIntoView({ behavior: "smooth", block: "center" });
             else setParam("view", "live");

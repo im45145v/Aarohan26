@@ -128,12 +128,12 @@ export function VenueMap() {
     <section className="space-y-4">
       <h1 className="text-xl font-bold">Campus map</h1>
       {error && <p role="status" className="text-muted text-sm">{error}{cachedAt ? ` Saved ${formatEventDateTime(cachedAt)}.` : ""}</p>}
-      <div className="flex items-center gap-2 rounded-full border border-hairline bg-white p-2">
+      <div className="flex items-center gap-2 rounded-full border border-hairline bg-surface p-2">
         <Search className="ml-2 h-5 w-5 text-muted" />
         <input aria-label="Search venues" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search venue or kind" className="min-h-10 min-w-0 flex-1 bg-transparent text-sm outline-none" />
       </div>
       <label className="block text-sm">Find
-        <select value={kind} onChange={(event) => setKind(event.target.value)} className="ml-2 min-h-11 rounded-full border border-hairline bg-white px-3">
+        <select value={kind} onChange={(event) => setKind(event.target.value)} className="ml-2 min-h-11 rounded-full border border-hairline bg-surface px-3">
           <option value="">All venues</option>
           {kinds.map((value) => <option key={value} value={value}>{value}</option>)}
         </select>
@@ -150,14 +150,14 @@ export function VenueMap() {
           {filtered.map((venue) => venue.mapPoint && (
             <button key={venue.id} type="button" aria-label={venue.name}
               onClick={() => setSelectedSlug(venue.slug)}
-              className={`absolute grid h-11 w-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full ${visibleSlug === venue.slug ? "bg-accent text-white" : "border border-hairline bg-white text-accent"}`}
+              className={`absolute grid h-11 w-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full ${visibleSlug === venue.slug ? "bg-court-blue text-white" : "border border-hairline bg-surface text-accent"}`}
               style={{ left: `${venue.mapPoint.x}%`, top: `${venue.mapPoint.y}%` }}>
               <MapPin className="h-5 w-5" />
             </button>
           ))}
         </div>
       </div>
-      {visible && <article className="rounded-lg border border-hairline bg-white p-4">
+      {visible && <article className="rounded-lg border border-hairline bg-surface p-4">
         <h2 className="font-bold">{visible.name}</h2>
         <p className="text-muted mt-1 text-sm">{visible.notes || visible.kind}</p>
         {(liveFixture || nextFixture) && <div className="mt-3 space-y-2 text-sm">

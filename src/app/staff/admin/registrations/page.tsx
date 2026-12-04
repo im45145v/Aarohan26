@@ -29,7 +29,7 @@ export default async function AdminRegistrationsPage({
           <h2 className="text-xl font-bold">Registrations</h2>
           <p className="text-muted mt-1 text-sm">Why you can see this: your admin grant provides fest-wide registration access.</p>
         </div>
-        <a className="bg-accent text-on-accent min-h-11 inline-flex items-center rounded-full px-4 text-sm font-bold" href={`/api/staff/export?${exportQuery}`}>
+        <a className="bg-court-blue text-on-accent min-h-11 inline-flex items-center rounded-full px-4 text-sm font-bold" href={`/api/staff/export?${exportQuery}`}>
           Export CSV
         </a>
       </div>

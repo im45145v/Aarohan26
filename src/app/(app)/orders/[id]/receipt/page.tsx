@@ -23,7 +23,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   });
   const refunded = receipt.amountRefundedPaise > 0;
   return (
-    <article className="bg-surface mx-auto max-w-[720px] rounded-hero border p-5 sm:p-8">
+    <article className="print-light bg-surface mx-auto max-w-[720px] rounded-hero border p-5 sm:p-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-muted text-xs font-semibold uppercase">Payment receipt</p>

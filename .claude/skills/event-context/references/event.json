@@ -1,0 +1,46 @@
+{
+  "name": "Aarohan 3.0",
+  "tagline": "Three Days. One Arena. Endless Glory.",
+  "host": "IIM Ranchi",
+  "dates": [
+    "2026-12-25",
+    "2026-12-26",
+    "2026-12-27"
+  ],
+  "timezone": "Asia/Kolkata",
+  "venue": "Khelgaon Sports Complex, Ranchi",
+  "feeInr": 799,
+  "feeNote": "per person + GST; each event is registered separately; fee unit is configurable per event",
+  "colleges": [
+    "IIM Ranchi",
+    "IIM BG",
+    "IIM Raipur",
+    "IIM Guwahati",
+    "IIM Sambalpur"
+  ],
+  "contacts": [
+    {
+      "name": "Afir Salam",
+      "phone": "9037153263"
+    },
+    {
+      "name": "Priyakshi Hojai",
+      "phone": "9864981887"
+    },
+    {
+      "name": "Tanish Rauthan",
+      "phone": "9012428043"
+    },
+    {
+      "name": "Urvil Shah",
+      "phone": "9819744983"
+    }
+  ],
+  "instagram": "sportscomm_iimr",
+  "email": "sport.committee@iimarnchi.ac.in",
+  "needsConfirmation": [
+    "GST rate",
+    "payment provider (Razorpay or UPI, decided later)",
+    "exact schedule, rules, prizes, accommodation (not yet fixed)"
+  ]
+}

@@ -34,7 +34,12 @@ const schema = new Schema(
       at: Date,
       note: String,
     },
-    status: { type: String, enum: ["draft", "submitted", "confirmed", "cancelled"], default: "draft" },
+    status: {
+      type: String,
+      enum: ["draft", "submitted", "confirmed", "cancelled"],
+      default: "draft",
+    },
+    isDemo: { type: Boolean, default: false, index: true },
   },
   { timestamps: true },
 );

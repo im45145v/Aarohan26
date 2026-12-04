@@ -51,7 +51,7 @@ export function ApprovalActions({ kind, id }: { kind: "team" | "registration"; i
         <button
           type="button"
           disabled={busy}
-          className="bg-accent text-on-accent min-h-11 rounded-full px-4 text-sm font-bold"
+          className="bg-court-blue text-on-accent min-h-11 rounded-full px-4 text-sm font-bold"
           onClick={() => decide("approve")}
         >
           Approve

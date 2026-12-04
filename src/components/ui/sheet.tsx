@@ -46,7 +46,7 @@ function SheetContent({
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(
-          "shadow-float data-[state=closed]:animate-out data-[state=open]:animate-in fixed z-50 flex flex-col gap-3 bg-white p-4 duration-200",
+          "shadow-float data-[state=closed]:animate-out data-[state=open]:animate-in fixed z-50 flex flex-col gap-3 bg-surface p-4 duration-200",
           side === "bottom" &&
             "rounded-t-sheet data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom inset-x-0 bottom-0 max-h-[calc(100dvh-81px)] pb-[max(16px,env(safe-area-inset-bottom))]",
           side === "right" &&

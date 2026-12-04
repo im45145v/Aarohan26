@@ -1,0 +1,2 @@
+patchedDependencies:
+  ably@2.30.0: patches/ably@2.30.0.patch

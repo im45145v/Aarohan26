@@ -66,7 +66,7 @@ export function FixtureWorkspace({ eventId, title, participation, initialEntrant
           <option value="round-robin">Round robin</option>
         </select>
       </label>
-      <button type="button" disabled={busy || entrants.length < 2} onClick={generate} className="min-h-11 rounded-full bg-accent px-4 font-bold text-on-accent disabled:opacity-50">Generate fixtures</button>
+      <button type="button" disabled={busy || entrants.length < 2} onClick={generate} className="min-h-11 rounded-full bg-court-blue px-4 font-bold text-on-accent disabled:opacity-50">Generate fixtures</button>
     </section> : <>
       <SideSwap eventId={eventId} fixtures={fixtures} />
       {fixtures.map((fixture) => <ScoreEditor key={fixture.id} eventId={eventId} fixture={fixture} venues={venues} />)}
@@ -195,7 +195,7 @@ function ResultEditor({ eventId, participation, entrants, initialPlacings }: {
         {entrants.map((entrant) => <option key={entrant.id} value={entrant.resultId}>{entrant.label}</option>)}
       </select>
     </label>)}
-    <button type="button" disabled={busy} onClick={save} className="min-h-11 rounded-full bg-accent px-4 font-bold text-on-accent disabled:opacity-50">Save results</button>
+    <button type="button" disabled={busy} onClick={save} className="min-h-11 rounded-full bg-court-blue px-4 font-bold text-on-accent disabled:opacity-50">Save results</button>
     {message && <p role="status" className="text-sm">{message}</p>}
   </section>;
 }
@@ -270,7 +270,7 @@ function ScoreEditor({ eventId, fixture, venues }: { eventId: string; fixture: F
       </label>
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={busy} onClick={() => save("live")} className="min-h-11 rounded-full border px-4">Save live score</button>
-        <button type="button" disabled={busy} onClick={() => save("completed")} className="min-h-11 rounded-full bg-accent px-4 text-on-accent">Complete match</button>
+        <button type="button" disabled={busy} onClick={() => save("completed")} className="min-h-11 rounded-full bg-court-blue px-4 text-on-accent">Complete match</button>
       </div>
     </>}
     {message && <p role="status" className="text-sm">{message}</p>}

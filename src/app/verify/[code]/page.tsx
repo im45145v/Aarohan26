@@ -36,7 +36,7 @@ export default async function VerifyCertificatePage({
   if (!certificate) {
     return (
       <main className="mx-auto max-w-lg p-6">
-        <article className="rounded-xl border border-hairline bg-white p-6 text-center">
+        <article className="rounded-xl border border-hairline bg-surface p-6 text-center">
           <h1 className="text-xl font-bold">Certificate not found</h1>
           <p className="text-muted mt-2">The verification code is invalid or has been revoked.</p>
         </article>
@@ -45,7 +45,7 @@ export default async function VerifyCertificatePage({
   }
   return (
     <main className="mx-auto max-w-lg p-6">
-      <article className="rounded-xl border border-hairline bg-white p-6 text-center">
+      <article className="rounded-xl border border-hairline bg-surface p-6 text-center">
         <h1 className="text-xl font-bold">Verified {certificate.kind} certificate</h1>
         <p className="mt-3 font-semibold">{certificate.userId?.name || "Aarohan26 Participant"}</p>
         <p className="text-muted mt-1">{certificate.eventId?.title}</p>

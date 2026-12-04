@@ -49,14 +49,18 @@ Restore Atlas to a named scratch cluster, validate the database name and TLS con
 
 ## Production go-live checklist
 
-| Owner | Check | Target date |
+| Named owner and contact | Check | Target date |
 | --- | --- | --- |
-| AWS operator | Amplify staging and production branches deployed | Assign before go-live |
-| AWS operator | Secrets Manager, IAM, SES, S3 and Atlas configured | Assign before go-live |
-| Scheduler owner | Four cron schedules firing and DLQs empty | Assign before go-live |
-| Razorpay owner | Test and live webhooks, ₹1-₹10 capture/refund rehearsal | Assign before go-live |
-| Security owner | CSP enforced after staging report-only review | Assign before go-live |
-| QA owner | 360px, slow-3G, offline, 300-VU staging load and restore rehearsal | Assign before go-live |
+| TBD (AWS) | Amplify staging and production branches deployed | TBD |
+| TBD (AWS) | Secrets Manager, IAM, SES, S3 and Atlas configured | TBD |
+| TBD (Scheduler) | Four cron schedules firing and DLQs empty | TBD |
+| TBD (Finance/Razorpay) | Test and live webhooks, ₹1-₹10 capture/refund rehearsal | TBD |
+| TBD (Security) | CSP enforced after staging report-only review | TBD |
+| TBD (QA) | 360px, slow-3G, offline, 300-VU staging load and restore rehearsal | TBD |
+
+Before any launch, replace each TBD with a named person, a monitored contact
+method and a calendar date. Do not treat role labels in this draft as an
+on-call roster.
 
 ## Local verification commands
 

@@ -58,7 +58,7 @@ export function EventTile({
         <span className="flex items-start justify-between gap-2">
           <span className="text-fg-strong line-clamp-2 font-bold">{event.title}</span>
           {event.featured && (
-            <span className="rounded-tag bg-featured px-2 py-1 text-[10px] font-semibold uppercase">
+            <span className="rounded-tag bg-featured px-2 py-1 text-[10px] font-semibold text-ink uppercase">
               Featured
             </span>
           )}
@@ -76,7 +76,7 @@ export function EventTile({
           </span>
         )}
         <span className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-          <span className={`rounded-tag px-2 py-1 font-semibold uppercase ${rail}`}>
+          <span className={`rounded-tag px-2 py-1 font-semibold text-ink uppercase ${rail}`}>
             {event.category}
           </span>
           <span className="rounded-tag bg-panel px-2 py-1 font-semibold uppercase">

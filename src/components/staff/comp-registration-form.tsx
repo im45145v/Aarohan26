@@ -93,7 +93,7 @@ export function CompRegistrationForm({
       <label className="text-sm font-semibold">Reason (required)
         <input name="reason" required minLength={5} maxLength={500} className="border-input-border bg-surface mt-1 min-h-11 w-full rounded-lg border px-3" />
       </label>
-      <button disabled={busy} className="bg-accent text-on-accent min-h-11 rounded-full px-4 text-sm font-bold disabled:opacity-60 md:col-span-2">{busy ? "Adding…" : "Confirm comp registration"}</button>
+      <button disabled={busy} className="bg-court-blue text-on-accent min-h-11 rounded-full px-4 text-sm font-bold disabled:opacity-60 md:col-span-2">{busy ? "Adding…" : "Confirm comp registration"}</button>
       {message && <p className="text-sm" role="status">{message}</p>}
       <p className="text-muted text-xs md:col-span-2">The participant must have an account. Team comps add them to a confirmed team from the same college, subject to roster capacity.</p>
     </form>

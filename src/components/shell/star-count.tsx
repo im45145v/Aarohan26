@@ -31,7 +31,7 @@ export function StarCount() {
     >
       <Star className="size-4" />
       {count > 0 && (
-        <span className="rounded-pill bg-accent text-on-accent absolute -top-0 -right-0 px-1 text-[10px] font-semibold tabular-nums">
+        <span className="rounded-pill bg-court-blue text-on-accent absolute -top-0 -right-0 px-1 text-[10px] font-semibold tabular-nums">
           {count}
         </span>
       )}

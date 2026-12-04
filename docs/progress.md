@@ -6,7 +6,7 @@ One entry per finished step of `docs/build-plan.md`.
 
 **What exists**
 
-- Next.js 16 (App Router, webpack builds), TypeScript strict, Tailwind v4, ESLint, Prettier, Vitest, pnpm.
+- Next.js 15 (App Router, webpack builds), TypeScript strict, Tailwind v4, ESLint, Prettier, Vitest, pnpm.
 - shadcn/ui-style components in `src/components/ui`: button, sheet, tabs, badge, skeleton, sonner. They were written by hand in the shadcn "new-york" style because the shadcn registry was unreachable when this step was built; re-adding them with the CLI later is safe. Icons: `lucide-react`.
 - **Design tokens** live only in `src/app/globals.css` (`:root` block, semantic names from the design skill, 9 category pastels, radii, shadows, glass recipe, page gradient). `@theme inline` maps them to Tailwind utilities. The manifest and viewport theme colour read `--accent` from that file (`src/lib/tokens.ts`).
 - **Brand colour is a placeholder** (`--accent: #2251d3`, marked `TODO brand colour`). Change it and re-derive `--accent-*`, `--tint` and the page gradient in that one block.
@@ -149,10 +149,11 @@ Do not treat the deployment documents or local unit tests as go-live approval.
   supports day, sport, venue, college and team filters; medal rows expand to show
   their events. The map can filter by venue kind and show live and next fixtures.
   A 360px browser check exercised those map and scores controls with mocked data.
-- Certificate issuance and destructive retention execution are deliberately
-  disabled pending safe completion checks, resumable issuance, and concurrent
-  deletion handling. The retention dry run calculates eligibility from the
-  configured fest's end day rather than user profile update times.
+- At this stage of the initial remediation, certificate issuance and destructive
+  retention execution were disabled pending safe completion checks, resumable
+  issuance, and concurrent deletion handling. The retention dry run calculates
+  eligibility from the configured fest's end day rather than user profile
+  update times.
 - A build-time inventory guard lists API methods and server actions and fails
   when the discovered surface changes. The expanded policy matrix checks role,
   event and college scopes, and Mongo tests exercise POC announcement and team
@@ -205,7 +206,7 @@ Do not treat the deployment documents or local unit tests as go-live approval.
 
 - The production build is now reproducible without real secrets: `scripts/build.mjs`
   supplies only safe placeholder build values and runs the authorization inventory
-  before `next build --webpack`.
+  before `next build`.
 - Certificate issuance is implemented for closed or archived events. Checked-in
   confirmed registrants receive participation certificates; solo or team winners
   receive winner certificates; team certificates cover confirmed joined members
@@ -217,7 +218,8 @@ Do not treat the deployment documents or local unit tests as go-live approval.
   without `MONGO_TEST_URI`, lint and typecheck pass, and `pnpm build` completes.
   The production server shell returned 200 with security headers; `/api/health`
   correctly returned 503 without a configured MongoDB instance.
-- The remaining acceptance items are account and environment sign-off only:
+- At this point in the earlier completion pass, the remaining acceptance items
+  were account and environment sign-off:
   actual AWS Amplify staging/production deployment, SES/S3/Atlas setup,
   EventBridge cron operation, Razorpay test/live webhook and refund rehearsal,
   real-device PWA/offline/camera tests, slow-3G and staging load tests, and restore
@@ -244,3 +246,59 @@ Do not treat the deployment documents or local unit tests as go-live approval.
   demo fixtures. See the README for the required isolated `_demo` database.
 - Verified demo seeding, reruns and winner advancement against a local MongoDB
   replica set; 16 targeted tests, typecheck and targeted lint passed.
+- Expanded the isolated demo command into a self-contained local seed. In a
+  loopback MongoDB database named `*_demo`, `pnpm seed:demo` now upserts the
+  catalog, 24 fake participants, three staff identities, confirmed and pending
+  registrations, two example team states, tickets and the demo cricket bracket.
+  Every generated personal, team, registration and fixture record is marked
+  `isDemo`; all fake email addresses use the reserved `.invalid` domain, and the
+  guard still rejects remote/production databases.
+
+### Cross-cutting visual theme retrofit
+
+- Replaced the light starter palette with the Aarohan dark-first design system:
+  Arena Charcoal surfaces, Court Blue action fills, accessible light-blue link
+  text, Paper/Ink tokens, status colors, category pastels, and Trophy Gold for
+  medal results. Shared UI primitives and attendee, staff, and offline screens
+  now inherit the same semantic tokens.
+- Switched global typography to Anton display headlines and Montserrat body text.
+  Headings default to uppercase at 20px while explicit size utilities retain
+  their intended hierarchy; compact shell/group labels remain Montserrat.
+  Inputs, focus rings, glass chrome, hero cards, and toasts were adjusted for
+  dark surfaces. Medal text uses a lighter gold token for accessible contrast.
+- Updated browser/PWA theme colors to Arena Charcoal. Receipt printing uses a
+  Paper/Ink surface; ticket QR codes remain black on white for reliable scanning.
+- `pnpm lint`, `pnpm typecheck`, and `pnpm build` pass. `pnpm test` passes
+  243 tests with 48 integration tests skipped because `MONGO_TEST_URI` is unset.
+  The build still reports the existing Ably/Keyv critical-dependency warning.
+
+### Step 11 continuation: local hardening, not deployment sign-off
+
+- Retention execution is now explicitly opt-in with `pnpm retention -- --execute`;
+  the default remains dry-run. It deletes ID uploads only under the user's
+  expected upload prefix, clears phone/emergency-contact fields only if unchanged
+  since read, and optionally anonymizes old chat bodies. Eligibility uses the
+  fest timezone and calendar days. Three focused cutoff tests pass; no retention
+  execution was run against real user data.
+- The production CSP now removes `unsafe-eval` and the broad AWS wildcard, allows
+  only configured regional S3 bucket origins, adds the checkout form destinations,
+  and includes Ably's documented fallback domains. A local production response
+  emitted the configured security headers. The page returned HTTP 500 without
+  runtime secret configuration, so this is not a production-server smoke pass.
+- Closed the reported mixed-role staff-detail payment visibility gap and push
+  subscription ownership issue, with regression coverage. The complete route
+  inventory and policy tests still do not prove every handler enforces its mapped
+  policy; a full authorization audit remains open.
+- Validation after the Next.js 15 migration: frozen pnpm install, `pnpm lint`,
+  `pnpm typecheck`, `pnpm test` (261 passed; 49 integration tests skipped without
+  external MongoDB configuration), Prettier checks and `git diff --check` pass.
+  Added a CSS ambient module declaration for TypeScript 6's side-effect import
+  checking. Three production-build attempts were terminated with exit 143 after
+  service-worker bundling, without a Next.js diagnostic; a successful production
+  build is not verified locally.
+- The repository owner selected the managed Amplify path, so the framework and
+  ESLint dependencies were aligned to Next.js 15.5.29 and its supported ESLint
+  configuration. This version is within AWS's published managed SSR range
+  (Next.js 12-15); staging must still verify the actual build and runtime.
+  Staging/production deployment, vendor rehearsals, load and restore tests,
+  real-device/offline checks, and named owners/dates remain unverified.

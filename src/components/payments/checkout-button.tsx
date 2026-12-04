@@ -205,7 +205,7 @@ export function CheckoutButton({ registrationId, teamId, label }: Props) {
       name: "Aarohan26",
       description: label,
       order_id: checkout.gatewayOrderId,
-      theme: { color: accent || "#2251d3" },
+      theme: { color: accent },
       handler: async (result) => {
         setMessage("Payment submitted. Confirming with the organiser…");
         await fetch(`/api/orders/${encodeURIComponent(checkoutOrder.orderId)}/verify`, {

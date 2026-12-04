@@ -53,7 +53,7 @@ export function InboxList({ initial }: { initial: NotificationRow[] }) {
               <article key={row._id} className={`rounded-card bg-surface border p-4 ${row.readAt ? "" : "border-accent"}`}>
                 <div className="flex items-center justify-between gap-3">
                   <p className="text-accent text-xs font-bold uppercase">{row.kind}</p>
-                  {!row.readAt && <span className="bg-accent size-2 rounded-full" aria-label="Unread" />}
+                  {!row.readAt && <span className="bg-court-blue size-2 rounded-full" aria-label="Unread" />}
                   <time className="text-muted ml-auto text-xs">{new Intl.DateTimeFormat("en-IN", { hour: "2-digit", minute: "2-digit" }).format(new Date(row.createdAt))}</time>
                 </div>
                 <h3 className="mt-2 font-bold">{row.title}</h3>

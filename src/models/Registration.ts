@@ -26,6 +26,7 @@ const schema = new Schema(
     shortCode: String,
     source: { type: String, enum: ["self", "comp"], default: "self" },
     checkedInAt: Date,
+    isDemo: { type: Boolean, default: false, index: true },
   },
   { timestamps: true },
 );

@@ -31,6 +31,7 @@ const userSchema = new Schema(
     selectedEventIds: [{ type: Schema.Types.ObjectId, ref: "Event" }],
     roles: { type: [roleSchema], default: [] },
     consent: { terms: Boolean, privacy: Boolean, marketing: Boolean, at: Date },
+    isDemo: { type: Boolean, default: false, index: true },
     deletedAt: Date,
   },
   { timestamps: true },

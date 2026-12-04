@@ -3,12 +3,17 @@
   "version": "0.1.0",
   "private": true,
   "engines": {
-    "node": ">=20.9.0",
+    "node": ">=20.12.0",
     "pnpm": "10"
   },
   "packageManager": "pnpm@10.32.1",
+  "intent": {
+    "skills": [
+      "@tanstack/ai"
+    ]
+  },
   "scripts": {
-    "dev": "next dev --webpack",
+    "dev": "next dev",
     "build": "node scripts/build.mjs",
     "start": "next start",
     "lint": "eslint .",
@@ -24,10 +29,10 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1178.0",
-    "@aws-sdk/client-sesv2": "^3.1178.0",
     "@aws-sdk/client-secrets-manager": "^3.1178.0",
+    "@aws-sdk/client-sesv2": "^3.1178.0",
     "@aws-sdk/s3-request-presigner": "^3.1178.0",
-    "@next/env": "^16.4.6",
+    "@next/env": "^15.5.29",
     "@serwist/next": "^9.6.0",
     "ably": "^2.30.0",
     "class-variance-authority": "^0.7.1",
@@ -35,7 +40,7 @@
     "dexie": "^4.4.7",
     "lucide-react": "^1.82.0",
     "mongoose": "^9.13.1",
-    "next": "^16.4.6",
+    "next": "^15.5.29",
     "next-auth": "5.0.0-beta.32",
     "pdf-lib": "^1.17.1",
     "qr-scanner": "^1.4.2",
@@ -50,15 +55,19 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@eslint/eslintrc": "^3.3.7",
+    "@next/eslint-plugin-next": "15.5.29",
     "@tailwindcss/postcss": "^4.3.5",
+    "@tanstack/ai": "^1.11.0",
+    "@tanstack/intent": "^0.5.7",
     "@types/node": "^26.6.11",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@types/web-push": "^3.6.4",
-    "eslint": "^10.15.0",
-    "eslint-config-next": "^16.4.6",
     "esbuild": "^0.28.2",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^15.5.29",
     "postcss": "^8.5.33",
     "prettier": "^3.10.1",
     "prettier-plugin-tailwindcss": "^0.8.1",

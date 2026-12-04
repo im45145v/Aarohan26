@@ -27,7 +27,7 @@ export default async function CollegeTeamsPage({
       <form method="get" className="mt-4 flex flex-col gap-2 sm:flex-row">
         <label className="sr-only" htmlFor="college-team-search">Search teams</label>
         <input id="college-team-search" name="q" defaultValue={query.q ?? ""} placeholder="Search teams" className="border-input-border min-h-11 flex-1 rounded-xl border px-3 text-sm" />
-        <button className="bg-accent text-on-accent min-h-11 rounded-full px-4 text-sm font-bold">Search</button>
+        <button className="bg-court-blue text-on-accent min-h-11 rounded-full px-4 text-sm font-bold">Search</button>
       </form>
       <p className="text-muted mt-3 text-sm">{result.total} teams · page {result.page} of {pages}</p>
       {result.rows.length === 0 && <p className="text-muted mt-4 text-sm">No teams have been created by participants from your college.</p>}

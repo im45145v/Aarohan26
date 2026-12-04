@@ -75,7 +75,7 @@ export default async function CertificatesPage() {
                     : "Participation"}
                 </p>
               </div>
-              <a className="min-h-11 inline-flex items-center rounded-full bg-accent px-4 text-sm font-bold text-on-accent" href={certificate.url}>
+              <a className="min-h-11 inline-flex items-center rounded-full bg-court-blue px-4 text-sm font-bold text-on-accent" href={certificate.url}>
                 Download
               </a>
             </li>

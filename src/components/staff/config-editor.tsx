@@ -131,7 +131,7 @@ export function ConfigEditor({ initial }: { initial: AdminConfig }) {
           {section.label} JSON
           <textarea value={text} onChange={(event) => setText(event.target.value)} rows={kind === "event" ? 28 : 18} spellCheck={false} className="border-input-border bg-panel mt-1 min-h-72 w-full rounded-xl border p-3 font-mono text-xs leading-5" />
         </label>
-        <button type="button" onClick={() => void save()} disabled={busy} className="bg-accent text-on-accent mt-3 min-h-11 rounded-full px-5 text-sm font-bold disabled:opacity-60">
+        <button type="button" onClick={() => void save()} disabled={busy} className="bg-court-blue text-on-accent mt-3 min-h-11 rounded-full px-5 text-sm font-bold disabled:opacity-60">
           {busy ? "Saving…" : selectedId || kind === "fest" && config.fest ? "Save changes" : "Create"}
         </button>
         {message && <p className="text-muted mt-3 text-sm" role="status">{message}</p>}
