@@ -7,7 +7,7 @@ import { nextMatchPosition } from "@/lib/brackets";
 import { AuditLog } from "@/models/AuditLog";
 import { Fixture } from "@/models/Fixture";
 import { currentUser } from "@/server/current-user";
-import { publishRealtime } from "@/server/messaging";
+import { publishScoreUpdate } from "@/server/score-realtime";
 import { badOrigin, sameOrigin } from "@/server/staff-route";
 
 export const dynamic = "force-dynamic";
@@ -93,10 +93,7 @@ export async function POST(request: Request) {
     await session.endSession();
   }
   try {
-    await Promise.all([
-      publishRealtime("scores:live", "score.update", updated),
-      publishRealtime(`scores:event:${data.eventId}`, "score.update", updated),
-    ]);
+    await publishScoreUpdate(data.eventId);
   } catch {
     console.warn("Realtime score publication failed; clients must poll for updates.");
   }

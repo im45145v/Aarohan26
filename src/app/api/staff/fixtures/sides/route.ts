@@ -8,7 +8,7 @@ import { Fixture } from "@/models/Fixture";
 import { Registration } from "@/models/Registration";
 import { Team } from "@/models/Team";
 import { currentUser } from "@/server/current-user";
-import { publishRealtime } from "@/server/messaging";
+import { publishScoreUpdate } from "@/server/score-realtime";
 import { badOrigin, sameOrigin } from "@/server/staff-route";
 
 export const dynamic = "force-dynamic";
@@ -108,10 +108,7 @@ export async function POST(request: Request) {
     await session.endSession();
   }
   try {
-    await Promise.all([
-      publishRealtime("scores:live", "score.update", { eventId }),
-      publishRealtime(`scores:event:${eventId}`, "score.update", { eventId }),
-    ]);
+    await publishScoreUpdate(eventId);
   } catch {
     console.warn("Realtime fixture publication failed; clients must poll for updates.");
   }

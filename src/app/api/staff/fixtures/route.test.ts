@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/server/current-user", () => ({ currentUser: vi.fn() }));
 vi.mock("@/server/messaging", () => ({ publishRealtime: vi.fn() }));
+vi.mock("@/server/score-realtime", () => ({ publishScoreUpdate: vi.fn() }));
 vi.mock("@/server/staff-route", () => ({
   sameOrigin: (request: Request) => !request.headers.get("origin") || request.headers.get("origin") === new URL(request.url).origin,
   badOrigin: () => Response.json({ error: "Invalid request origin." }, { status: 403 }),

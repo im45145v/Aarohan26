@@ -12,7 +12,7 @@ import { Notification } from "@/models/Notification";
 import { Registration } from "@/models/Registration";
 import { Venue } from "@/models/Venue";
 import { currentUser } from "@/server/current-user";
-import { publishRealtime } from "@/server/messaging";
+import { publishScoreUpdate } from "@/server/score-realtime";
 import { badOrigin, sameOrigin } from "@/server/staff-route";
 
 export const dynamic = "force-dynamic";
@@ -96,10 +96,7 @@ export async function POST(request: Request) {
   } finally { await session.endSession(); }
   if (changed) {
     try {
-      await Promise.all([
-        publishRealtime("scores:live", "score.update", { eventId: data.eventId }),
-        publishRealtime(`scores:event:${data.eventId}`, "score.update", { eventId: data.eventId }),
-      ]);
+      await publishScoreUpdate(data.eventId);
     } catch {
       console.warn("Realtime fixture publication failed; clients must poll for updates.");
     }
