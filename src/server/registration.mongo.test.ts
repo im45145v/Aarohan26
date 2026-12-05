@@ -26,6 +26,7 @@ describe.runIf(Boolean(uri))("registration transactions", () => {
   const college = new mongoose.Types.ObjectId();
   const otherCollege = new mongoose.Types.ObjectId();
   const actor = (id: unknown) => ({ id: String(id), roles: [] });
+  const participantDetails = { phone: "9876543210", rollNumber: "TEST123", gender: "other" };
   const openEvent = (overrides = {}) => ({
     sportId: new mongoose.Types.ObjectId(),
     title: "Test",
@@ -59,6 +60,7 @@ describe.runIf(Boolean(uri))("registration transactions", () => {
         email: `race-${i}@example.test`,
         name: `Player ${i}`,
         collegeId: college,
+        ...participantDetails,
       })),
     );
     const results = await Promise.allSettled(
@@ -79,10 +81,10 @@ describe.runIf(Boolean(uri))("registration transactions", () => {
       }),
     );
     const users = await User.insertMany([
-      { email: "captain@example.test", name: "Captain", collegeId: college },
-      { email: "member@example.test", name: "Member", collegeId: college },
-      { email: "other@example.test", name: "Other", collegeId: otherCollege },
-      { email: "extra@example.test", name: "Extra", collegeId: college },
+      { email: "captain@example.test", name: "Captain", collegeId: college, ...participantDetails },
+      { email: "member@example.test", name: "Member", collegeId: college, ...participantDetails },
+      { email: "other@example.test", name: "Other", collegeId: otherCollege, ...participantDetails },
+      { email: "extra@example.test", name: "Extra", collegeId: college, ...participantDetails },
     ]);
     const team = await createTeam(actor(users[0]._id), String(event._id), "Test team");
     await expect(submitTeam(actor(users[0]._id), team.id)).rejects.toThrow("required size");
@@ -148,6 +150,7 @@ describe.runIf(Boolean(uri))("registration transactions", () => {
       email: "paid@example.test",
       name: "Player",
       collegeId: college,
+      ...participantDetails,
     });
     const result = await registerSolo(actor(user._id), String(event._id));
     expect(result.status).toBe("pending_payment");
@@ -168,8 +171,8 @@ describe.runIf(Boolean(uri))("registration transactions", () => {
       }),
     );
     const users = await User.insertMany([
-      { email: "split-captain@example.test", name: "Captain", collegeId: college },
-      { email: "split-member@example.test", name: "Member", collegeId: college },
+      { email: "split-captain@example.test", name: "Captain", collegeId: college, ...participantDetails },
+      { email: "split-member@example.test", name: "Member", collegeId: college, ...participantDetails },
     ]);
     const team = await createTeam(actor(users[0]._id), String(event._id), "Split team");
     await joinTeam(actor(users[1]._id), team.inviteCode);
@@ -184,6 +187,7 @@ describe.runIf(Boolean(uri))("registration transactions", () => {
         email: `roster-${i}@example.test`,
         name: `Player ${i}`,
         collegeId: college,
+        ...participantDetails,
       })),
     );
     const team = await createTeam(actor(users[0]._id), String(event._id), "Concurrent roster");
@@ -204,6 +208,7 @@ describe.runIf(Boolean(uri))("registration transactions", () => {
       email: "approval@example.test",
       name: "Player",
       collegeId: college,
+      ...participantDetails,
     });
     const registration = await registerSolo(actor(user._id), String(event._id));
     expect(registration.status).toBe("pending_college_approval");
@@ -252,6 +257,6 @@ describe.runIf(Boolean(uri))("registration transactions", () => {
     ).toEqual({ ok: true });
     expect(await previewSelection(ids)).toMatchObject({ ok: true, missing: [] });
     const saved = await User.findById(user._id).lean();
-    expect(saved).toMatchObject({ gender: "male", phone: "+919876543210", rollNumber: "A123" });
+    expect(saved).toMatchObject({ gender: "male", phone: "9876543210", rollNumber: "A123" });
   });
 });

@@ -18,7 +18,9 @@ const event: EligibilityEvent = {
   requiredProfileFields: [],
   eligibility: {},
 };
-const user = { name: "Player", collegeId: "college-a", programme: "MBA" };
+const user = {
+  name: "Player", collegeId: "college-a", programme: "MBA", phone: "9876543210", rollNumber: "A123",
+};
 
 describe("registration eligibility", () => {
   it.each([
@@ -41,11 +43,17 @@ describe("registration eligibility", () => {
   it("requests only missing profile fields, including gender for gendered events", () => {
     expect(
       checkEligibility(
-        user,
+        { ...user, phone: undefined },
         { ...event, category: "women", requiredProfileFields: ["phone", "idDoc"] },
         now,
       ),
     ).toMatchObject({ ok: false, missing: ["gender", "phone", "idDoc"] });
+  });
+  it("requires valid participant details for open events", () => {
+    expect(checkEligibility({ ...user, name: "A", gender: undefined, phone: "123", rollNumber: " " }, event, now))
+      .toMatchObject({ ok: false, missing: ["name", "gender", "phone", "rollNumber"] });
+    expect(checkEligibility({ ...user, gender: "other", phone: "+91 98765 43210" }, event, now).ok)
+      .toBe(true);
   });
   it("does not ask for details when known eligibility already rules the user out", () => {
     expect(
