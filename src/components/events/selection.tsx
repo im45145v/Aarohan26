@@ -186,6 +186,11 @@ export function SelectionReview({ events }: { events: CatalogEvent[] }) {
               {message}
             </p>
           ))}
+          {result.warnings?.map((warning) => (
+            <p key={warning} role="status" className="text-offline text-sm">
+              {warning}
+            </p>
+          ))}
           {!!result.missing?.length && (
             <MissingFields
               missing={result.missing}

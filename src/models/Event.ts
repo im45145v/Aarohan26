@@ -17,11 +17,11 @@ const schema = new Schema(
     feePaise: { type: Number, required: true, min: 0 },
     feeUnit: { type: String, enum: ["per_person", "per_team"], required: true },
     teamPayment: { type: String, enum: ["captain", "split"], default: "captain" },
-    capacity: { type: Number, required: true, min: 1 },
+    capacity: { type: Number, min: 1 },
     confirmedCount: { type: Number, default: 0, min: 0 },
     heldCount: { type: Number, default: 0, min: 0 },
-    regOpenAt: { type: Date, required: true },
-    regCloseAt: { type: Date, required: true },
+    regOpenAt: Date,
+    regCloseAt: Date,
     collegeApproval: { type: Boolean, default: false },
     requiredProfileFields: [
       {

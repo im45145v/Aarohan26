@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { consumeRateLimit } from "@/lib/rate-limit";
 import { currentUser } from "@/server/current-user";
 import {
   declineInvitation,
@@ -26,6 +27,8 @@ export async function manageTeam(input: unknown): Promise<{ ok?: boolean; messag
   if (!user) return { message: "Please sign in again." };
   const parsed = actionSchema.safeParse(input);
   if (!parsed.success) return { message: "Check your details." };
+  if (!(await consumeRateLimit(`team-actions:${user.id}`, 30, 60_000)))
+    return { message: "Too many team changes. Try again shortly." };
   try {
     const data = parsed.data;
     switch (data.kind) {

@@ -19,7 +19,11 @@ const event: EligibilityEvent = {
   eligibility: {},
 };
 const user = {
-  name: "Player", collegeId: "college-a", programme: "MBA", phone: "9876543210", rollNumber: "A123",
+  name: "Player",
+  collegeId: "college-a",
+  programme: "MBA",
+  phone: "+919876543210",
+  rollNumber: "A123",
 };
 
 describe("registration eligibility", () => {
@@ -43,17 +47,16 @@ describe("registration eligibility", () => {
   it("requests only missing profile fields, including gender for gendered events", () => {
     expect(
       checkEligibility(
-        { ...user, phone: undefined },
+        user,
         { ...event, category: "women", requiredProfileFields: ["phone", "idDoc"] },
         now,
       ),
-    ).toMatchObject({ ok: false, missing: ["gender", "phone", "idDoc"] });
+    ).toMatchObject({ ok: false, missing: ["gender", "idDoc"] });
   });
-  it("requires valid participant details for open events", () => {
-    expect(checkEligibility({ ...user, name: "A", gender: undefined, phone: "123", rollNumber: " " }, event, now))
-      .toMatchObject({ ok: false, missing: ["name", "gender", "phone", "rollNumber"] });
-    expect(checkEligibility({ ...user, gender: "other", phone: "+91 98765 43210" }, event, now).ok)
-      .toBe(true);
+  it("requires shared registration details for open events too", () => {
+    expect(
+      checkEligibility({ name: "Player", collegeId: "college-a" }, event, now),
+    ).toMatchObject({ ok: false, missing: ["gender", "phone", "rollNumber"] });
   });
   it("does not ask for details when known eligibility already rules the user out", () => {
     expect(
@@ -65,7 +68,7 @@ describe("registration eligibility", () => {
     ).toMatchObject({ ok: false, missing: [], reason: expect.stringContaining("men") });
   });
   it("rejects closed windows, held capacity, duplicates and ineligible colleges", () => {
-    expect(checkEligibility(user, event, event.regCloseAt).ok).toBe(false);
+    expect(checkEligibility(user, event, event.regCloseAt!).ok).toBe(false);
     expect(checkEligibility(user, { ...event, confirmedCount: 1, heldCount: 1 }, now).ok).toBe(
       false,
     );

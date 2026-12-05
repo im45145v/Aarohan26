@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculatePrice } from "./pricing";
+import { calculatePrice, calculateTax } from "./pricing";
 
 describe("calculatePrice", () => {
   it("prices solo and free entries in paise", () => {
@@ -46,5 +46,17 @@ describe("calculatePrice", () => {
         memberCount: 2,
       }),
     ).toThrow();
+  });
+});
+
+describe("calculateTax", () => {
+  it("calculates GST in integer paise from the configured basis-point rate", () => {
+    expect(calculateTax(79900, 1800)).toBe(14382);
+    expect(calculateTax(101, 500)).toBe(5);
+  });
+  it("rejects an unconfirmed or invalid GST rate", () => {
+    expect(() => calculateTax(79900, 0)).toThrow();
+    expect(() => calculateTax(79900, 10001)).toThrow();
+    expect(() => calculateTax(0.5, 1800)).toThrow();
   });
 });

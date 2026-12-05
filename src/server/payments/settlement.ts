@@ -19,9 +19,15 @@ import { WebhookEvent as WebhookEventModel } from "@/models/WebhookEvent";
 import {
   paymentMethodLabel,
   razorpayGateway,
+  selectPaymentProvider,
   type RazorpayPayment,
   type RazorpayWebhook,
 } from "@/server/payments/gateway";
+
+function paymentProvider() {
+  const env = getPaymentsEnv();
+  return selectPaymentProvider(env.PAYMENT_PROVIDER, env.NODE_ENV, { razorpay: razorpayGateway });
+}
 import { afterCapturedPayment, afterFailedAttempt, afterRefund } from "@/server/payments/order-state";
 
 type CaptureResult = { matched: boolean; needsAutomaticRefund?: boolean; orderId?: string };
@@ -720,7 +726,7 @@ export async function reconcilePendingOrders(): Promise<{
   let lookupErrors = 0;
   for (const order of pending) {
     try {
-      const payments = await razorpayGateway.fetchPaymentStatus(order.gatewayOrderId!);
+      const payments = await paymentProvider().fetchPaymentStatus(order.gatewayOrderId!);
       const capturedPayment = payments.find((payment) => payment.status === "captured" || payment.captured);
       if (capturedPayment) {
         await applyCapturedPayment(capturedPayment);
@@ -947,7 +953,7 @@ export async function refundOrder(
   const payment = await Payment.findById(claimed.paymentId).lean();
   if (!payment) throw new Error("No captured payment is available for refund.");
   try {
-    const gatewayRefund = await razorpayGateway.refund({
+    const gatewayRefund = await paymentProvider().refund({
       paymentId: payment.gatewayPaymentId,
       amountPaise: record.amountPaise,
       receipt: claimed.gatewayReceipt,
@@ -1061,6 +1067,6 @@ export function parseRazorpayWebhook(rawBody: string): RazorpayWebhook | null {
 }
 
 export async function reconcileGatewayOrder(gatewayOrderId: string) {
-  const payments = await razorpayGateway.fetchPaymentStatus(gatewayOrderId);
+  const payments = await paymentProvider().fetchPaymentStatus(gatewayOrderId);
   return reconcilePayment(gatewayOrderId, payments);
 }

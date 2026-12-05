@@ -18,11 +18,11 @@ export const eventSchema = z
     feePaise: z.number().int().nonnegative().safe(),
     feeUnit: z.enum(["per_person", "per_team"]),
     teamPayment: z.enum(["captain", "split"]).optional(),
-    capacity: z.number().int().positive(),
+    capacity: z.number().int().positive().optional(),
     confirmedCount: z.number().int().nonnegative().default(0),
     heldCount: z.number().int().nonnegative().default(0),
-    regOpenAt: z.date(),
-    regCloseAt: z.date(),
+    regOpenAt: z.date().optional(),
+    regCloseAt: z.date().optional(),
     collegeApproval: z.boolean().default(false),
     requiredProfileFields: z
       .array(z.enum(["phone", "gender", "rollNumber", "emergencyContact", "tshirtSize", "idDoc"]))
@@ -71,10 +71,17 @@ export const eventSchema = z
         event.minWomen > event.teamMax)
     )
       issue("minWomen", "Minimum women must fit a mixed team.");
-    if (event.regCloseAt <= event.regOpenAt)
+    if ((event.regOpenAt === undefined) !== (event.regCloseAt === undefined))
+      issue("regOpenAt", "Provide both registration dates or leave both unconfigured.");
+    if (event.regOpenAt && event.regCloseAt && event.regCloseAt <= event.regOpenAt)
       issue("regCloseAt", "Registration must close after it opens.");
-    if (event.confirmedCount > event.capacity)
+    if (event.capacity !== undefined && event.confirmedCount > event.capacity)
       issue("confirmedCount", "Confirmed registrations exceed capacity.");
+    if (
+      event.status === "open" &&
+      (event.capacity === undefined || !event.regOpenAt || !event.regCloseAt)
+    )
+      issue("status", "Configure capacity and the complete registration window before opening.");
     if (event.slots.some((slot) => slot.end <= slot.start))
       issue("slots", "Each slot must end after it starts.");
   })

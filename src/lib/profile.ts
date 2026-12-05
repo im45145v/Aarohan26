@@ -1,20 +1,19 @@
 import { z } from "zod";
 
-const optionalText = (max: number) =>
+const optionalText = (min: number, max: number) =>
   z.preprocess(
     (value) => (typeof value === "string" && !value.trim() ? undefined : value),
-    z.string().trim().max(max).optional(),
+    z.string().trim().min(min).max(max).optional(),
   );
 const phone = z.preprocess(
-  (value) => {
-    if (typeof value !== "string") return value;
-    const compact = value.replace(/[\s-]/g, "");
-    if (!compact) return undefined;
-    return compact.startsWith("+91") ? compact.slice(3) : compact;
-  },
+  (value) =>
+    typeof value === "string"
+      ? value.trim().replace(/[\s-]/g, "").replace(/^\+91/, "") || undefined
+      : value,
   z
     .string()
     .regex(/^[6-9]\d{9}$/, "Enter a valid Indian mobile number.")
+    .transform((value) => `+91${value}`)
     .optional(),
 );
 const optionalEnum = <T extends readonly [string, ...string[]]>(values: T) =>
@@ -24,15 +23,15 @@ export const profileSchema = z
   .object({
     name: z.string().trim().min(2, "Enter your name.").max(80),
     collegeId: z.string().regex(/^[a-f\d]{24}$/i, "Choose a college."),
-    programme: optionalText(100),
-    batch: optionalText(30),
+    programme: optionalText(1, 100),
+    batch: optionalText(1, 30),
     phone,
     gender: optionalEnum(["male", "female", "other", "prefer not to say"]),
-    rollNumber: optionalText(30),
+    rollNumber: optionalText(1, 30),
     tshirtSize: optionalEnum(["XS", "S", "M", "L", "XL", "XXL"]),
-    emergencyName: optionalText(100),
+    emergencyName: optionalText(1, 100),
     emergencyPhone: phone,
-    emergencyRelation: optionalText(80),
+    emergencyRelation: optionalText(1, 80),
     terms: z.boolean(),
     marketing: z.boolean(),
   })

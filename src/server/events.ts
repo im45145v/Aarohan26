@@ -46,11 +46,11 @@ export type CatalogEvent = {
   teamMax?: number;
   minWomen?: number;
   feeLabel: string;
-  capacity: number;
-  remaining: number;
+  capacity?: number;
+  remaining?: number;
   registrationState: RegistrationState;
-  regOpenAt: string;
-  regCloseAt: string;
+  regOpenAt?: string;
+  regCloseAt?: string;
   collegeApproval: boolean;
   eligibility: { colleges: string[]; programmes: string[] };
   slots: { start: string; end: string; venue: CatalogVenue; label?: string }[];
@@ -80,11 +80,11 @@ type RawEvent = {
   minWomen?: number;
   feePaise: number;
   feeUnit: "per_team" | "per_person";
-  capacity: number;
+  capacity?: number;
   confirmedCount: number;
   heldCount: number;
-  regOpenAt: Date;
-  regCloseAt: Date;
+  regOpenAt?: Date;
+  regCloseAt?: Date;
   status: string;
   collegeApproval: boolean;
   eligibility?: { colleges?: Types.ObjectId[]; programmes?: string[] };
@@ -177,10 +177,13 @@ async function loadCatalog(mockNow?: string): Promise<CatalogEvent[]> {
       minWomen: event.minWomen,
       feeLabel,
       capacity: event.capacity,
-      remaining: Math.max(0, event.capacity - event.confirmedCount - event.heldCount),
+      remaining:
+        event.capacity === undefined
+          ? undefined
+          : Math.max(0, event.capacity - event.confirmedCount - event.heldCount),
       registrationState: registrationState(event, now),
-      regOpenAt: event.regOpenAt.toISOString(),
-      regCloseAt: event.regCloseAt.toISOString(),
+      regOpenAt: event.regOpenAt?.toISOString(),
+      regCloseAt: event.regCloseAt?.toISOString(),
       collegeApproval: event.collegeApproval,
       eligibility: {
         colleges: (event.eligibility?.colleges || []).map(

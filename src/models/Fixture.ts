@@ -22,7 +22,7 @@ const fixtureSchema = new Schema(
     sides: { type: [sideSchema], validate: (value: unknown[]) => value.length <= 2 },
     status: {
       type: String,
-      enum: ["scheduled", "live", "completed", "postponed"],
+      enum: ["scheduled", "live", "completed", "postponed", "cancelled"],
       default: "scheduled",
       index: true,
     },

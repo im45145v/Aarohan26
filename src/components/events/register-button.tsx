@@ -86,6 +86,11 @@ export function RegisterButton({
               onSaved={preview}
             />
           )}
+          {previewed && result.warnings?.map((warning) => (
+            <p key={warning} role="status" className="text-offline text-sm">
+              {warning}
+            </p>
+          ))}
           {previewed && result.ok && !result.status && !result.inviteCode && !result.message && (
             <div className="mt-4 space-y-4">
               {!!result.clashes?.length && (

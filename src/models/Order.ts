@@ -7,6 +7,8 @@ const lineSchema = new Schema(
     registrationIds: [{ type: Schema.Types.ObjectId, ref: "Registration" }],
     teamId: { type: Schema.Types.ObjectId, ref: "Team" },
     amountPaise: { type: Number, required: true, min: 0 },
+    basePaise: { type: Number, min: 0 },
+    taxPaise: { type: Number, min: 0 },
     description: { type: String, required: true },
   },
   { _id: false },
@@ -21,6 +23,8 @@ const schema = new Schema(
     teamId: { type: Schema.Types.ObjectId, ref: "Team" },
     lines: { type: [lineSchema], required: true },
     totalPaise: { type: Number, required: true, min: 0 },
+    basePaise: { type: Number, min: 0 },
+    taxPaise: { type: Number, min: 0 },
     currency: { type: String, required: true, default: "INR" },
     status: {
       type: String,

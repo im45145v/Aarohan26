@@ -9,7 +9,7 @@ import { Registration } from "@/models/Registration";
 import { Result } from "@/models/Result";
 import { Team } from "@/models/Team";
 import { currentUser } from "@/server/current-user";
-import { publishScoreUpdate } from "@/server/score-realtime";
+import { publishScoreUpdate } from "@/server/messaging";
 import { badOrigin, sameOrigin } from "@/server/staff-route";
 
 export const dynamic = "force-dynamic";
@@ -75,7 +75,9 @@ export async function POST(request: Request) {
     throw error;
   } finally { await session.endSession(); }
   try {
-    await publishScoreUpdate(eventId);
+    await Promise.all([
+      publishScoreUpdate(eventId),
+    ]);
   } catch {
     console.warn("Realtime results publication failed; clients must poll for updates.");
   }

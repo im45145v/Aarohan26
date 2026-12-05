@@ -1,9 +1,8 @@
 import { Event } from "../src/models/Event";
 import { Sport } from "../src/models/Sport";
 import { eventSchemaForFest } from "../src/lib/event-schema";
-import { startOfZonedDay } from "../src/lib/time";
-import eventDetails from "../.github/skills/event-context/references/event.json";
-import sportsData from "../.github/skills/event-context/references/sports.json";
+import eventDetails from "../skills/event-context/references/event.json";
+import sportsData from "../skills/event-context/references/sports.json";
 
 type Format = (typeof sportsData.sports)[number]["format"];
 
@@ -75,7 +74,6 @@ export async function seedCatalog(
     sportIds.set(slug, String(sport._id));
   }
 
-  const start = startOfZonedDay(fest.startDate, fest.timeZone);
   const entries = isDemo ? demoCatalogEntries : catalogEntries;
   for (const [index, entry] of entries.entries()) {
     const title = entry.title;
@@ -90,17 +88,14 @@ export async function seedCatalog(
       format: entry.format,
       feePaise: entry.feePaise,
       feeUnit: "per_person",
-      capacity: 20,
       confirmedCount: 0,
       heldCount: 0,
-      regOpenAt: new Date(start.getTime() - 60 * 86400_000),
-      regCloseAt: new Date(start.getTime() + 1 * 86400_000),
       collegeApproval: false,
       requiredProfileFields: [],
       eligibility: {},
       slots: [],
       rules: "To be announced.",
-      status: "open",
+      status: "draft",
       featured: index === 0,
     });
 

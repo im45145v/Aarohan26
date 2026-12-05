@@ -85,7 +85,10 @@ export function EventTile({
           </span>
           <span className="rounded-tag bg-tint px-2 py-1 font-semibold">{event.feeLabel}</span>
           <span className="text-muted">{stateLabels[event.registrationState]}</span>
-          {event.remaining > 0 && event.remaining / event.capacity < 0.2 && (
+          {event.remaining !== undefined &&
+            event.capacity !== undefined &&
+            event.remaining > 0 &&
+            event.remaining / event.capacity < 0.2 && (
             <span className="text-offline">
               {event.remaining} {event.participation === "team" ? "team places" : "places"} left
             </span>

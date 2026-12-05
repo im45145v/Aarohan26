@@ -7,6 +7,7 @@ import { z } from "zod";
 import { can, getEventManagerEventIds, isAdmin, type AuthzUser, type Grant } from "@/lib/authz";
 import { connectDb } from "@/lib/db";
 import { getPublicEnv, getServerEnv } from "@/lib/env";
+import { isPublicEvent } from "@/lib/demo-data";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import { AuditLog } from "@/models/AuditLog";
 import { Announcement } from "@/models/Announcement";
@@ -77,6 +78,19 @@ function ablyRest() {
 
 export async function publishRealtime(channel: string, name: string, data: unknown) {
   await ablyRest().channels.get(channel).publish(name, data);
+}
+
+export async function publishScoreUpdate(eventId: string) {
+  const event = await Event.findById(eventId).select("status isDemo").lean<{
+    status: string;
+    isDemo?: boolean;
+  }>();
+  if (!event || !isPublicEvent(event.status, event.isDemo, getServerEnv().NEXT_PUBLIC_DEMO)) return;
+  const update = { eventId };
+  await Promise.all([
+    publishRealtime("scores:live", "score.update", update),
+    publishRealtime(`scores:event:${eventId}`, "score.update", update),
+  ]);
 }
 
 async function ensureChannel(

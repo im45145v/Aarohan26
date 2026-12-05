@@ -2,7 +2,12 @@ import { createHmac } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-import { verifyCheckoutSignature, verifyWebhookSignature } from "./gateway";
+import {
+  selectPaymentProvider,
+  verifyCheckoutSignature,
+  verifyWebhookSignature,
+  type PaymentProvider,
+} from "./gateway";
 
 describe("Razorpay HMAC verification", () => {
   const secret = "test-only-secret";
@@ -26,5 +31,26 @@ describe("Razorpay HMAC verification", () => {
     expect(verifyWebhookSignature(raw, signature, secret)).toBe(true);
     expect(verifyWebhookSignature(`${raw} `, signature, secret)).toBe(false);
     expect(verifyWebhookSignature(raw, "not-a-signature", secret)).toBe(false);
+  });
+});
+
+describe("payment provider selection", () => {
+  const provider = { id: "razorpay" } as PaymentProvider;
+
+  it("defaults to Razorpay outside production and resolves explicit configuration", () => {
+    expect(selectPaymentProvider(undefined, "development", { razorpay: provider })).toBe(provider);
+    expect(selectPaymentProvider("razorpay", "production", { razorpay: provider })).toBe(provider);
+  });
+
+  it("fails closed when production has no supported provider", () => {
+    expect(() => selectPaymentProvider(undefined, "production", { razorpay: provider })).toThrow(
+      "PAYMENT_PROVIDER must be explicitly configured in production.",
+    );
+    expect(() => selectPaymentProvider("manual-upi", "production", { razorpay: provider })).toThrow(
+      "is not available",
+    );
+    expect(() => selectPaymentProvider("stub", "production", { razorpay: provider })).toThrow(
+      "is not available",
+    );
   });
 });

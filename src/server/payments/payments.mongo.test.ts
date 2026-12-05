@@ -21,6 +21,7 @@ vi.mock("@/server/email", () => ({
 
 import { connectDb } from "@/lib/db";
 import { Event } from "@/models/Event";
+import { FestSettings } from "@/models/FestSettings";
 import { Order } from "@/models/Order";
 import { Payment } from "@/models/Payment";
 import { Registration } from "@/models/Registration";
@@ -94,6 +95,7 @@ describe.runIf(Boolean(uri))("payments with MongoDB", () => {
     await connectDb();
     await Promise.all([
       Event.init(),
+      FestSettings.init(),
       User.init(),
       Registration.init(),
       Order.init(),
@@ -101,6 +103,15 @@ describe.runIf(Boolean(uri))("payments with MongoDB", () => {
       Refund.init(),
       SeatHold.init(),
     ]);
+    await FestSettings.create({
+      _id: "fest",
+      name: "Payment test",
+      timezone: "Asia/Kolkata",
+      startDate: new Date("2026-12-25T00:00:00Z"),
+      endDate: new Date("2026-12-27T00:00:00Z"),
+      hostCollegeId: collegeId,
+      gstRateBps: 1800,
+    });
   });
   afterAll(async () => {
     await mongoose.connection.dropDatabase();
@@ -129,8 +140,31 @@ describe.runIf(Boolean(uri))("payments with MongoDB", () => {
     const retry = await createCheckout(actor(user._id), input);
     expect(retry.orderId).toBe(first.orderId);
     expect(retry.gatewayOrderId).toBe(first.gatewayOrderId);
+    expect(first.amountPaise).toBe(29_500);
+    const order = await Order.findById(first.orderId).lean();
+    expect(order).toMatchObject({ basePaise: 25_000, taxPaise: 4_500, totalPaise: 29_500 });
+    expect(order?.lines[0]).toMatchObject({ basePaise: 25_000, taxPaise: 4_500, amountPaise: 29_500 });
     expect(gateway.createOrder).toHaveBeenCalledTimes(1);
     expect((await Event.findById(event._id).lean())?.heldCount).toBe(1);
+  });
+
+  it("fails closed before reserving seats when GST is unconfirmed", async () => {
+    const event = await Event.create(newEvent());
+    const user = await newUser(30);
+    const registration = await Registration.create({
+      userId: user._id,
+      eventId: event._id,
+      collegeId,
+      status: "pending_payment",
+    });
+    await FestSettings.updateOne({ _id: "fest" }, { $unset: { gstRateBps: "" } });
+    await expect(createCheckout(actor(user._id), {
+      registrationId: String(registration._id),
+      idempotencyKey: randomUUID(),
+    })).rejects.toThrow("GST rate is not confirmed");
+    expect(gateway.createOrder).not.toHaveBeenCalled();
+    expect((await Event.findById(event._id).lean())?.heldCount).toBe(0);
+    await FestSettings.updateOne({ _id: "fest" }, { $set: { gstRateBps: 1800 } });
   });
 
   it("does not oversell when two accounts race for the final place", async () => {

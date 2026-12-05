@@ -8,6 +8,7 @@ const collegeSchema = new Schema(
     city: { type: String, required: true },
     logoPath: String,
     isHost: { type: Boolean, default: false },
+    registrationEnabled: { type: Boolean, default: false },
   },
   { timestamps: true },
 );

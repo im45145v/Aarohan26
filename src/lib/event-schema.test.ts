@@ -46,6 +46,18 @@ describe("event validation", () => {
     expect(schema.safeParse({ ...event, teamMin: 5, teamMax: 3 }).success).toBe(false);
     expect(schema.safeParse({ ...event, teamMin: undefined }).success).toBe(false);
   });
+  it("keeps undecided registration configuration empty and prevents opening", () => {
+    const tba = {
+      ...event,
+      status: "draft",
+      capacity: undefined,
+      regOpenAt: undefined,
+      regCloseAt: undefined,
+    };
+    expect(schema.safeParse(tba).success).toBe(true);
+    expect(schema.safeParse({ ...tba, status: "open" }).success).toBe(false);
+    expect(schema.safeParse({ ...tba, regOpenAt: event.regOpenAt }).success).toBe(false);
+  });
   it("accepts official category values and competition formats", () => {
     expect(schema.safeParse({ ...event, category: "open", format: "team-boards" }).success).toBe(
       true,

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { razorpayGateway } from "@/server/payments/gateway";
+import { razorpayGateway, selectPaymentProvider } from "@/server/payments/gateway";
+import { getPaymentsEnv } from "@/lib/env";
 import { parseRazorpayWebhook, processRazorpayWebhook } from "@/server/payments/settlement";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +12,9 @@ export async function POST(request: Request) {
   if (!signature || !eventId || eventId.length > 200)
     return NextResponse.json({ error: "Invalid webhook." }, { status: 400 });
   try {
-    if (!razorpayGateway.verifyWebhook(rawBody, signature))
+    const env = getPaymentsEnv();
+    if (!selectPaymentProvider(env.PAYMENT_PROVIDER, env.NODE_ENV, { razorpay: razorpayGateway })
+      .verifyWebhook(rawBody, signature))
       return NextResponse.json({ error: "Invalid signature." }, { status: 401 });
   } catch {
     return NextResponse.json({ error: "Webhook verification is unavailable." }, { status: 503 });

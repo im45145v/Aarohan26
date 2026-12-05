@@ -25,10 +25,10 @@ function label(row: ConfigRecord) {
 
 function newData(kind: Kind, current: AdminConfig): ConfigRecord {
   const date = new Date().toISOString();
-  if (kind === "college") return { _id: "", name: "", shortName: "", slug: "", city: "", logoPath: "", isHost: false };
+  if (kind === "college") return { _id: "", name: "", shortName: "", slug: "", city: "To be announced", logoPath: "", isHost: false, registrationEnabled: false };
   if (kind === "sport") return { _id: "", name: "", slug: "", iconKey: "trophy", colorKey: "sport-default" };
   if (kind === "venue") return { _id: "", name: "", slug: "", kind: "court", notes: "", mapPoint: { x: 50, y: 50 } };
-  if (kind === "fest") return current.fest || { _id: "fest", name: "", organiserName: "", timezone: "Asia/Kolkata", startDate: date, endDate: date, hostCollegeId: current.colleges[0]?._id || "", medalPoints: { gold: 3, silver: 2, bronze: 1 }, chatDmsEnabled: false };
+  if (kind === "fest") return current.fest || { _id: "fest", name: "", organiserName: "", timezone: "Asia/Kolkata", startDate: date, endDate: date, hostCollegeId: current.colleges[0]?._id || "", medalPoints: { gold: 3, silver: 2, bronze: 1 }, gstRateBps: undefined, chatDmsEnabled: false };
   return {
     _id: "",
     sportId: current.sports[0]?._id || "",
@@ -36,17 +36,17 @@ function newData(kind: Kind, current: AdminConfig): ConfigRecord {
     slug: "",
     category: "mixed",
     participation: "solo",
-    feePaise: 0,
+    feePaise: 79900,
     feeUnit: "per_person",
-    capacity: 100,
-    regOpenAt: date,
-    regCloseAt: date,
+    capacity: undefined,
+    regOpenAt: "",
+    regCloseAt: "",
     collegeApproval: false,
     requiredProfileFields: [],
     eligibility: { colleges: [], programmes: [] },
-    slots: [{ start: date, end: date, venueId: current.venues[0]?._id || "", label: "" }],
+    slots: [],
     description: "",
-    rules: "",
+    rules: "To be announced.",
     status: "draft",
     featured: false,
   };

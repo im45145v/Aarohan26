@@ -47,7 +47,7 @@ export async function saveProfile(_state: ProfileState, form: FormData): Promise
     ...profile
   } = result.data;
   await connectDb();
-  if (!(await College.exists({ _id: collegeId })))
+  if (!(await College.exists({ _id: collegeId, registrationEnabled: true })))
     return { message: "Choose an available college." };
   const existing = await User.findById(user.id).select("consent").lean();
   if (!existing) return { message: "Please sign in again." };

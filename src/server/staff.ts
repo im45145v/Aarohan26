@@ -319,7 +319,13 @@ export async function createCompRegistration(actor: AuthzUser, rawInput: unknown
       if (event.participation === "solo" && input.teamId)
         throw new StaffError("Solo events cannot use a team selection.", 400);
       const now = new Date();
-      if (event.status !== "open" || event.regOpenAt > now || event.regCloseAt <= now)
+      if (
+        event.status !== "open" ||
+        !event.regOpenAt ||
+        !event.regCloseAt ||
+        event.regOpenAt > now ||
+        event.regCloseAt <= now
+      )
         throw new StaffError("This event is not open for registration.", 409);
       const user = await User.findOne({
         email: input.email.toLowerCase(),

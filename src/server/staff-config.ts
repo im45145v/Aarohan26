@@ -39,6 +39,10 @@ function date(value: unknown, label: string) {
   return parsed.data;
 }
 
+function optionalDate(value: unknown, label: string) {
+  return value === undefined || value === null || value === "" ? undefined : date(value, label);
+}
+
 export async function getAdminConfig(actor: AuthzUser) {
   assertAdmin(actor, "event:edit-config");
   await connectDb();
@@ -86,6 +90,7 @@ export async function saveAdminConfig(actor: AuthzUser, input: unknown) {
       city: z.string().trim().min(1).max(120),
       logoPath: z.string().trim().max(500).optional().or(z.literal("")),
       isHost: z.boolean().default(false),
+      registrationEnabled: z.boolean().default(false),
     }).parse(data);
     auditAfter = value;
     saved = recordId
@@ -118,8 +123,8 @@ export async function saveAdminConfig(actor: AuthzUser, input: unknown) {
     const existing = before as { confirmedCount?: number; heldCount?: number } | null;
     const raw = {
       ...data,
-      regOpenAt: date(data.regOpenAt, "Registration open time"),
-      regCloseAt: date(data.regCloseAt, "Registration close time"),
+      regOpenAt: optionalDate(data.regOpenAt, "Registration open time"),
+      regCloseAt: optionalDate(data.regCloseAt, "Registration close time"),
       confirmedCount: existing?.confirmedCount ?? 0,
       heldCount: existing?.heldCount ?? 0,
       slots: Array.isArray(data.slots)
@@ -136,7 +141,10 @@ export async function saveAdminConfig(actor: AuthzUser, input: unknown) {
     };
     const value = eventSchema.parse(raw);
     auditAfter = value;
-    if (value.capacity < (existing?.confirmedCount ?? 0) + (existing?.heldCount ?? 0))
+    if (
+      value.capacity !== undefined &&
+      value.capacity < (existing?.confirmedCount ?? 0) + (existing?.heldCount ?? 0)
+    )
       throw new Error("Capacity cannot be lower than confirmed registrations plus active holds.");
     saved = recordId
       ? await Event.findByIdAndUpdate(recordId, value, { new: true, runValidators: true }).orFail()
@@ -156,6 +164,7 @@ export async function saveAdminConfig(actor: AuthzUser, input: unknown) {
         silver: z.number().int().nonnegative(),
         bronze: z.number().int().nonnegative(),
       }).default({ gold: 3, silver: 2, bronze: 1 }),
+      gstRateBps: z.number().int().min(1).max(10_000).optional(),
       chatDmsEnabled: z.boolean().default(false),
     }).refine((input) => input.endDate >= input.startDate, "Fest end date must not be before its start.")
       .parse(data);

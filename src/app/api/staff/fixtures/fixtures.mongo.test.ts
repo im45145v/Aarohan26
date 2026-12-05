@@ -14,7 +14,7 @@ import { Venue } from "@/models/Venue";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/server/current-user", () => ({ currentUser: vi.fn() }));
-vi.mock("@/server/messaging", () => ({ publishRealtime: vi.fn() }));
+vi.mock("@/server/messaging", () => ({ publishRealtime: vi.fn(), publishScoreUpdate: vi.fn() }));
 
 import { currentUser } from "@/server/current-user";
 import { getHomeScores } from "@/server/home-scores";
@@ -85,12 +85,13 @@ describe.runIf(Boolean(uri))("fixture and result transactions", () => {
     expect((await Fixture.findOne({ eventId, round: 2, matchNo: 1 }).lean())?.sides[0].label).toBe("Team 4");
     expect((await swapSides(request(swap))).status).toBe(200);
     expect((await Fixture.findOne({ eventId, round: 2, matchNo: 1 }).lean())?.sides[0].label).toBe("Team 1");
+    expect((await updateScore(request({ eventId, round: 1, matchNo: 2, status: "live", scores: [0, 0] }))).status).toBe(200);
     const update = { eventId, round: 1, matchNo: 2, status: "completed", scores: [1, 2], winnerSide: 1 };
     const responses = await Promise.all([updateScore(request(update)), updateScore(request(update))]);
     expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
     const next = await Fixture.findOne({ eventId, round: 2, matchNo: 1 }).lean();
     expect(next?.sides.map((side: { label: string }) => side.label)).toEqual(["Team 1", "Team 5"]);
-    expect(await AuditLog.countDocuments({ action: "fixture.score" })).toBe(1);
+    expect(await AuditLog.countDocuments({ action: "fixture.score" })).toBe(2);
     expect((await swapSides(request(swap))).status).toBe(409);
     expect((await generate(request({ eventId, format: "elimination", seedIds: teams.map((team) => team.id) }))).status).toBe(409);
   });
@@ -146,6 +147,7 @@ describe.runIf(Boolean(uri))("fixture and result transactions", () => {
       seedIds: entrants.map((team: { _id: mongoose.Types.ObjectId }) => String(team._id)),
     }))).status).toBe(201);
     const first = await Fixture.find({ eventId: raceEventId, round: 1 }).sort({ matchNo: 1 }).lean();
+    expect((await updateScore(request({ eventId: raceEventId, round: 1, matchNo: 1, status: "live", scores: [0, 0] }))).status).toBe(200);
     const [swapped, scored] = await Promise.all([
       swapSides(request({
         eventId: raceEventId, first: { fixtureId: String(first[0]._id), side: 0 },

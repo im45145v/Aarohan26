@@ -7,6 +7,9 @@ import { Registration } from "@/models/Registration";
 import { User } from "@/models/User";
 import { connectDb } from "@/lib/db";
 import { getNow } from "@/lib/clock";
+import { demoVisibilityFilter } from "@/lib/demo-data";
+import { getServerEnv } from "@/lib/env";
+import { consumeRateLimit } from "@/lib/rate-limit";
 import { profileSchema } from "@/lib/profile";
 import { checkEligibility, idSchema } from "@/lib/registration-rules";
 import { currentUser } from "@/server/current-user";
@@ -22,7 +25,22 @@ export type RegistrationActionResult = {
   colleges?: { id: string; name: string }[];
   needsTerms?: boolean;
   blocked?: string[];
+  warnings?: string[];
 };
+
+async function phoneReuseWarnings(userId: string, phone?: string) {
+  if (!phone) return undefined;
+  const reused = await User.exists({
+    _id: { $ne: userId },
+    phone,
+    deletedAt: { $exists: false },
+  });
+  return reused ? ["This phone number is already used by another participant. Please verify it."] : undefined;
+}
+
+async function registrationActionAllowed(userId: string) {
+  return consumeRateLimit(`registration-actions:${userId}`, 30, 60_000);
+}
 
 export async function beginRegistration(input: unknown): Promise<RegistrationActionResult> {
   const user = await currentUser();
@@ -36,22 +54,25 @@ export async function beginRegistration(input: unknown): Promise<RegistrationAct
     ])
     .safeParse(input);
   if (!parsed.success) return { message: "Check your details and try again." };
+  if (!(await registrationActionAllowed(user.id)))
+    return { message: "Too many registration attempts. Try again shortly." };
   try {
     if (parsed.data.kind === "preview") {
       const eventId = idSchema.parse(parsed.data.eventId);
       await connectDb();
+      const demoFilter = demoVisibilityFilter(getServerEnv().NEXT_PUBLIC_DEMO);
       const [person, event, existing] = await Promise.all([
         User.findOne({ _id: user.id, deletedAt: { $exists: false } })
           .select("+idDocKey")
           .lean(),
-        Event.findById(eventId).lean(),
+        Event.findOne({ _id: eventId, ...demoFilter }).lean(),
         Registration.findOne({ userId: user.id, eventId }).lean(),
       ]);
       if (!person || !event) return { message: "Event or profile not found." };
       const eligibility = checkEligibility(person, event, getNow(), Boolean(existing));
       if (!eligibility.ok) {
         const colleges = eligibility.missing.includes("college")
-          ? await College.find()
+          ? await College.find({ registrationEnabled: true })
               .sort({ name: 1 })
               .lean<{ _id: { toString(): string }; name: string }[]>()
           : [];
@@ -70,6 +91,7 @@ export async function beginRegistration(input: unknown): Promise<RegistrationAct
         .lean<{ eventId: { toString(): string } }[]>();
       const otherEvents = await Event.find({
         _id: { $in: registrations.map((row) => row.eventId) },
+        ...demoFilter,
       })
         .select("title slots")
         .lean<{ title: string; slots: { start: Date; end: Date }[] }[]>();
@@ -80,7 +102,7 @@ export async function beginRegistration(input: unknown): Promise<RegistrationAct
           ),
         )
         .map((other) => other.title);
-      return { ok: true, clashes };
+      return { ok: true, clashes, warnings: await phoneReuseWarnings(user.id, person.phone) };
     }
     if (parsed.data.kind === "solo") {
       const result = await registerSolo(user, parsed.data.eventId);
@@ -113,12 +135,15 @@ export async function previewSelection(input: unknown): Promise<RegistrationActi
   if (!user) return { message: "Please sign in again." };
   const parsed = z.array(idSchema).min(1).max(100).safeParse(input);
   if (!parsed.success) return { message: "Choose at least one event." };
+  if (!(await registrationActionAllowed(user.id)))
+    return { message: "Too many registration attempts. Try again shortly." };
   await connectDb();
+  const demoFilter = demoVisibilityFilter(getServerEnv().NEXT_PUBLIC_DEMO);
   const [person, events, registrations] = await Promise.all([
     User.findOne({ _id: user.id, deletedAt: { $exists: false } })
       .select("+idDocKey")
       .lean(),
-    Event.find({ _id: { $in: parsed.data } }).lean(),
+    Event.find({ _id: { $in: parsed.data }, ...demoFilter }).lean(),
     Registration.find({ userId: user.id, eventId: { $in: parsed.data } })
       .select("eventId")
       .lean<{ eventId: { toString(): string } }[]>(),
@@ -126,6 +151,7 @@ export async function previewSelection(input: unknown): Promise<RegistrationActi
   if (!person || events.length !== new Set(parsed.data).size)
     return { message: "An event or profile could not be found." };
   const existing = new Set(registrations.map((row) => String(row.eventId)));
+  const warnings = await phoneReuseWarnings(user.id, person.phone);
   const missing = new Set<string>();
   const blocked: string[] = [];
   for (const event of events) {
@@ -134,12 +160,13 @@ export async function previewSelection(input: unknown): Promise<RegistrationActi
     else if (!result.ok) blocked.push(`${event.title}: ${result.reason}`);
   }
   const colleges = missing.has("college")
-    ? await College.find().sort({ name: 1 }).lean<{ _id: { toString(): string }; name: string }[]>()
+    ? await College.find({ registrationEnabled: true }).sort({ name: 1 }).lean<{ _id: { toString(): string }; name: string }[]>()
     : [];
   return {
     ok: missing.size === 0,
     missing: [...missing],
     blocked,
+    warnings,
     colleges: colleges.map((item) => ({ id: String(item._id), name: item.name })),
     needsTerms: !person.consent?.terms,
   };
@@ -162,14 +189,17 @@ export async function saveMissingDetails(
       eventId: eventInput,
     });
   if (!parsed.success) return { message: "Check your details." };
+  if (!(await registrationActionAllowed(user.id)))
+    return { message: "Too many registration attempts. Try again shortly." };
   await connectDb();
+  const demoFilter = demoVisibilityFilter(getServerEnv().NEXT_PUBLIC_DEMO);
   const eventIds =
     typeof parsed.data.eventId === "string" ? [parsed.data.eventId] : parsed.data.eventId;
   const [person, events, registrations] = await Promise.all([
     User.findOne({ _id: user.id, deletedAt: { $exists: false } })
       .select("+idDocKey")
       .lean(),
-    Event.find({ _id: { $in: eventIds } }).lean(),
+    Event.find({ _id: { $in: eventIds }, ...demoFilter }).lean(),
     Registration.find({ userId: user.id, eventId: { $in: eventIds } })
       .select("eventId")
       .lean<{ eventId: { toString(): string } }[]>(),
@@ -214,7 +244,10 @@ export async function saveMissingDetails(
     };
   if (!person.consent?.terms && !parsed.data.terms)
     return { message: "Please accept the terms and privacy notice.", missing: allMissing };
-  if (missing.has("college") && !(await College.exists({ _id: profile.data.collegeId })))
+  if (
+    missing.has("college") &&
+    !(await College.exists({ _id: profile.data.collegeId, registrationEnabled: true }))
+  )
     return { message: "Choose an available college.", missing: allMissing };
   const update: Record<string, unknown> = {};
   for (const field of [
@@ -252,5 +285,5 @@ export async function saveMissingDetails(
   if (remaining.length)
     return { message: "Complete the required profile details.", missing: remaining };
   await User.updateOne({ _id: user.id, deletedAt: { $exists: false } }, { $set: update });
-  return { ok: true };
+  return { ok: true, warnings: await phoneReuseWarnings(user.id, profile.data.phone) };
 }

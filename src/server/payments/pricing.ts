@@ -32,3 +32,13 @@ export function calculatePrice(input: unknown): number {
   if (!Number.isSafeInteger(amount)) throw new RangeError("Price exceeds safe integer paise.");
   return amount;
 }
+
+export function calculateTax(basePaise: number, gstRateBps: number): number {
+  const parsed = z.object({
+    basePaise: paise,
+    gstRateBps: z.number().int().min(1).max(10_000),
+  }).parse({ basePaise, gstRateBps });
+  const taxPaise = Math.round((parsed.basePaise * parsed.gstRateBps) / 10_000);
+  if (!Number.isSafeInteger(taxPaise)) throw new RangeError("Tax exceeds safe integer paise.");
+  return taxPaise;
+}

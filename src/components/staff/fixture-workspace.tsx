@@ -235,7 +235,8 @@ function ScoreEditor({ eventId, fixture, venues }: { eventId: string; fixture: F
       setMessage(error instanceof Error ? error.message : "Could not save score.");
     } finally { setBusy(false); }
   }
-  async function schedule(status: "scheduled" | "postponed") {
+  async function schedule(status: "scheduled" | "postponed" | "cancelled") {
+    if (status === "cancelled" && !window.confirm("Cancel this fixture? This cannot be undone.")) return;
     setBusy(true);
     setScheduleMessage("");
     try {
@@ -257,11 +258,11 @@ function ScoreEditor({ eventId, fixture, venues }: { eventId: string; fixture: F
     {fixture.sides.map((side, index) => <label key={index} className="flex items-center justify-between gap-3">
       <span>{side.label}</span>
       <input type="number" min="0" step="1" aria-label={`${side.label} score`} value={scores[index]}
-        disabled={!ready || fixture.status === "completed" || fixture.status === "postponed"}
+        disabled={!ready || fixture.status === "completed" || fixture.status === "postponed" || fixture.status === "cancelled"}
         onChange={(event) => setScores((current) => index === 0 ? [event.target.value, current[1]] : [current[0], event.target.value])}
         className="w-20 rounded border p-2" />
     </label>)}
-    {ready && fixture.status !== "completed" && fixture.status !== "postponed" && <>
+    {ready && fixture.status !== "completed" && fixture.status !== "postponed" && fixture.status !== "cancelled" && <>
       <label className="block text-sm">Winner
         <select value={winner} onChange={(event) => setWinner(event.target.value)} className="ml-2 min-h-11 rounded border p-2">
           <option value="">Select a winner</option>
@@ -290,6 +291,7 @@ function ScoreEditor({ eventId, fixture, venues }: { eventId: string; fixture: F
         <div className="flex flex-wrap gap-2">
           <button type="button" disabled={busy || !start || !venueId} onClick={() => schedule("scheduled")} className="min-h-11 rounded-full border px-4 disabled:opacity-50">Save schedule</button>
           <button type="button" disabled={busy || fixture.status === "postponed"} onClick={() => schedule("postponed")} className="min-h-11 rounded-full border px-4 disabled:opacity-50">Postpone</button>
+          <button type="button" disabled={busy} onClick={() => schedule("cancelled")} className="min-h-11 rounded-full border border-red-500 px-4 text-red-700 disabled:opacity-50">Cancel fixture</button>
         </div>
         {scheduleMessage && <p role="status">{scheduleMessage}</p>}
       </div>

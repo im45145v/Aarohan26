@@ -88,7 +88,8 @@ async function razorpayRequest<T>(path: string, init: RequestInit = {}): Promise
   return (await response.json()) as T;
 }
 
-export interface PaymentGateway {
+export interface PaymentProvider {
+  readonly id: "razorpay";
   createOrder(input: { amountPaise: number; receipt: string; localOrderId: string }): Promise<RazorpayOrder>;
   verifyClientResult(input: {
     orderId: string;
@@ -105,7 +106,8 @@ export interface PaymentGateway {
   }): Promise<RazorpayRefund>;
 }
 
-export const razorpayGateway: PaymentGateway = {
+export const razorpayGateway: PaymentProvider = {
+  id: "razorpay",
   async createOrder({ amountPaise, receipt, localOrderId }) {
     return razorpayRequest<RazorpayOrder>("/orders", {
       method: "POST",
@@ -143,6 +145,20 @@ export const razorpayGateway: PaymentGateway = {
     );
   },
 };
+
+export function selectPaymentProvider(
+  configured: string | undefined,
+  nodeEnv: string,
+  providers: Record<string, PaymentProvider>,
+): PaymentProvider {
+  if (!configured && nodeEnv === "production")
+    throw new Error("PAYMENT_PROVIDER must be explicitly configured in production.");
+  const providerId = configured ?? "razorpay";
+  const provider = providers[providerId];
+  if (!provider || (providerId === "stub" && nodeEnv === "production"))
+    throw new Error(`Payment provider "${providerId}" is not available in this environment.`);
+  return provider;
+}
 
 export function paymentMethodLabel(method: string | undefined): string {
   switch (method) {

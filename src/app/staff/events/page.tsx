@@ -24,7 +24,7 @@ export default async function StaffEventsPage() {
         {events.map((event) => (
           <li key={event.id} className="rounded-card bg-surface border-hairline border p-4">
             <h3 className="font-bold">{event.title}</h3>
-            <p className="text-muted mt-1 text-sm">{event.status} · registration closes {new Date(event.regCloseAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST</p>
+            <p className="text-muted mt-1 text-sm">{event.status} · registration closes {event.regCloseAt ? `${new Date(event.regCloseAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST` : "To be announced"}</p>
             <div className="mt-3 flex flex-wrap gap-3 text-sm">
               <Link className="text-accent min-h-11 inline-flex items-center font-semibold" href={`/staff/events/${event.id}`}>Manage content</Link>
               <Link className="text-accent min-h-11 inline-flex items-center font-semibold" href={`/staff/events/${event.id}/registrations`}>Registrations</Link>

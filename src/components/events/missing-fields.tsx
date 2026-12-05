@@ -30,6 +30,7 @@ export function MissingFields({
   onSaved: () => void;
 }) {
   const [message, setMessage] = useState("");
+  const [warning, setWarning] = useState("");
   const [pending, start] = useTransition();
   const [uploading, setUploading] = useState(false);
   const [uploaded, setUploaded] = useState(false);
@@ -88,12 +89,16 @@ export function MissingFields({
             fields,
             terms: data.get("terms") === "on",
           });
-          if (result.ok) onSaved();
+          if (result.ok) {
+            setWarning(result.warnings?.[0] ?? "");
+            onSaved();
+          }
           else setMessage(result.message ?? "Check your details.");
         });
       }}
     >
       <p className="font-bold">Add the details this event needs</p>
+      {warning && <p role="status" className="text-offline text-sm">{warning}</p>}
       {textFields.map((field) => (
         <label key={field} className="block text-sm font-semibold">
           {labels[field]}

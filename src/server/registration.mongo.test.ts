@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { connectDb } from "@/lib/db";
 import { Event } from "@/models/Event";
+import { College } from "@/models/College";
 import { Registration } from "@/models/Registration";
 import { Team } from "@/models/Team";
 import { User } from "@/models/User";
@@ -25,8 +26,8 @@ describe.runIf(Boolean(uri))("registration transactions", () => {
   const database = `aarohan_registration_test_${randomUUID().replaceAll("-", "")}`;
   const college = new mongoose.Types.ObjectId();
   const otherCollege = new mongoose.Types.ObjectId();
+  const participantDetails = { phone: "+919876543210", rollNumber: "A123", gender: "male" };
   const actor = (id: unknown) => ({ id: String(id), roles: [] });
-  const participantDetails = { phone: "9876543210", rollNumber: "TEST123", gender: "other" };
   const openEvent = (overrides = {}) => ({
     sportId: new mongoose.Types.ObjectId(),
     title: "Test",
@@ -46,7 +47,11 @@ describe.runIf(Boolean(uri))("registration transactions", () => {
     vi.stubEnv("MONGODB_URI", uri!);
     vi.stubEnv("MONGODB_DB", database);
     await connectDb();
-    await Promise.all([Registration.init(), Team.init(), User.init(), Event.init()]);
+    await Promise.all([College.init(), Registration.init(), Team.init(), User.init(), Event.init()]);
+    await College.create([
+      { _id: college, name: "IIM Ranchi", shortName: "IIM Ranchi", slug: "iim-ranchi", city: "Ranchi", registrationEnabled: true },
+      { _id: otherCollege, name: "IIM BG", shortName: "IIM BG", slug: "iim-bg", city: "To be announced", registrationEnabled: true },
+    ]);
   });
   afterAll(async () => {
     await mongoose.connection.dropDatabase();
@@ -159,6 +164,41 @@ describe.runIf(Boolean(uri))("registration transactions", () => {
       (await Registration.findById(result.id).select("+qrToken").lean())?.qrToken,
     ).toBeUndefined();
   });
+  it("returns the existing pending registration on a repeat submission", async () => {
+    const event = await Event.create(openEvent({ feePaise: 10000 }));
+    const user = await User.create({
+      email: "repeat@example.test",
+      name: "Player",
+      collegeId: college,
+      ...participantDetails,
+    });
+    const first = await registerSolo(actor(user._id), String(event._id));
+    const second = await registerSolo(actor(user._id), String(event._id));
+    expect(second).toEqual(first);
+    expect(await Registration.countDocuments({ userId: user._id, eventId: event._id })).toBe(1);
+  });
+  it("rejects registration for a college disabled for new participants", async () => {
+    const inactiveCollege = new mongoose.Types.ObjectId();
+    await College.create({
+      _id: inactiveCollege,
+      name: "Legacy College",
+      shortName: "Legacy",
+      slug: "legacy-college",
+      city: "To be announced",
+      registrationEnabled: false,
+    });
+    const event = await Event.create(openEvent());
+    const user = await User.create({
+      email: "legacy-college@example.test",
+      name: "Player",
+      collegeId: inactiveCollege,
+      ...participantDetails,
+    });
+    await expect(registerSolo(actor(user._id), String(event._id))).rejects.toMatchObject({
+      message: "Choose one of the participating colleges.",
+      missing: ["college"],
+    });
+  });
   it("calculates a paid team share in paise without reserving a place", async () => {
     const event = await Event.create(
       openEvent({
@@ -256,7 +296,18 @@ describe.runIf(Boolean(uri))("registration transactions", () => {
       }),
     ).toEqual({ ok: true });
     expect(await previewSelection(ids)).toMatchObject({ ok: true, missing: [] });
+    await User.create({
+      email: "same-phone@example.test",
+      name: "Another Player",
+      collegeId: college,
+      phone: "+919876543210",
+      gender: "male",
+      rollNumber: "B456",
+    });
+    expect(await previewSelection(ids)).toMatchObject({
+      warnings: ["This phone number is already used by another participant. Please verify it."],
+    });
     const saved = await User.findById(user._id).lean();
-    expect(saved).toMatchObject({ gender: "male", phone: "9876543210", rollNumber: "A123" });
+    expect(saved).toMatchObject({ gender: "male", phone: "+919876543210", rollNumber: "A123" });
   });
 });

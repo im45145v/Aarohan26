@@ -2,42 +2,35 @@ import { startOfZonedDay } from "../src/lib/time";
 import { College } from "../src/models/College";
 import { FestSettings } from "../src/models/FestSettings";
 import { seedCatalog } from "./seed-catalog";
+import eventDetails from "../skills/event-context/references/event.json";
 
-export const colleges = [
-  { name: "IIM Ranchi", shortName: "IIM Ranchi", slug: "iim-ranchi", city: "Ranchi" },
-  {
-    name: "IIM Bodh Gaya",
-    shortName: "IIM BG",
-    slug: "iim-bodh-gaya",
-    city: "Bodh Gaya",
-  },
-  {
-    name: "IIM Raipur",
-    shortName: "IIM Raipur",
-    slug: "iim-raipur",
-    city: "TBA",
-  },
-  {
-    name: "IIM Guwahati",
-    shortName: "IIM Guwahati",
-    slug: "iim-guwahati",
-    city: "TBA",
-  },
-  {
-    name: "IIM Sambalpur",
-    shortName: "IIM Sambalpur",
-    slug: "iim-sambalpur",
-    city: "Sambalpur",
-  },
-];
+export const collegeSeedEntries = eventDetails.colleges.map((name) => ({
+  name,
+  shortName: name,
+  slug: name === "IIM BG" ? "iim-bodh-gaya" : name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/-$/, ""),
+  city: "To be announced",
+  registrationEnabled: true,
+}));
 
 export async function seedBase(
   fest: { name: string; startDate: string; endDate: string; timeZone: string },
   { isDemo = false }: { isDemo?: boolean } = {},
 ) {
   await College.init();
-  for (const college of colleges) {
-    await College.updateOne({ slug: college.slug }, { $set: college }, { upsert: true });
+  await College.updateMany({}, { $set: { isHost: false, registrationEnabled: false } });
+  for (const college of collegeSeedEntries) {
+    await College.updateOne(
+      { slug: college.slug },
+      {
+        $set: {
+          name: college.name,
+          shortName: college.shortName,
+          registrationEnabled: true,
+        },
+        $setOnInsert: { slug: college.slug, city: college.city },
+      },
+      { upsert: true },
+    );
   }
   const host = await College.findOne({ slug: "iim-ranchi" });
   if (!host) throw new Error("Failed to seed the host college.");

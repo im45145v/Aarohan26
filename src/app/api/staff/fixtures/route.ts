@@ -2,12 +2,13 @@ import mongoose from "mongoose";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { can } from "@/lib/authz";
+import { canTransitionFixtureStatus } from "@/lib/fixture-status";
 import { connectDb } from "@/lib/db";
 import { nextMatchPosition } from "@/lib/brackets";
 import { AuditLog } from "@/models/AuditLog";
 import { Fixture } from "@/models/Fixture";
 import { currentUser } from "@/server/current-user";
-import { publishScoreUpdate } from "@/server/score-realtime";
+import { publishScoreUpdate } from "@/server/messaging";
 import { badOrigin, sameOrigin } from "@/server/staff-route";
 
 export const dynamic = "force-dynamic";
@@ -60,6 +61,8 @@ export async function POST(request: Request) {
       const fixture = await Fixture.findOne({ eventId: data.eventId, round: data.round, matchNo: data.matchNo }).session(session);
       if (!fixture) throw new ScoreError("Fixture not found.", 404);
       if (fixture.status === "completed") throw new ScoreError("A completed fixture cannot be edited.", 409);
+      if (!canTransitionFixtureStatus(fixture.status, data.status))
+        throw new ScoreError("Invalid fixture status transition.", 409);
       if (fixture.status === "postponed") throw new ScoreError("Reschedule a postponed fixture before entering a score.", 409);
       if (fixture.sides.length !== 2 || fixture.sides.some((side: { teamId?: unknown; registrationId?: unknown }) => !side.teamId && !side.registrationId)) {
         throw new ScoreError("Both competitors must be known before entering a score.", 409);
@@ -93,7 +96,9 @@ export async function POST(request: Request) {
     await session.endSession();
   }
   try {
-    await publishScoreUpdate(data.eventId);
+    await Promise.all([
+      publishScoreUpdate(data.eventId),
+    ]);
   } catch {
     console.warn("Realtime score publication failed; clients must poll for updates.");
   }

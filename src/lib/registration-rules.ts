@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { profileSchema } from "@/lib/profile";
 
 export const registrationStatuses = [
   "draft",
@@ -50,9 +49,9 @@ export type EligibilityUser = {
 export type EligibilityEvent = {
   category: "M" | "W" | "open" | "men" | "women" | "mixed";
   status: string;
-  regOpenAt: Date;
-  regCloseAt: Date;
-  capacity: number;
+  regOpenAt?: Date;
+  regCloseAt?: Date;
+  capacity?: number;
   confirmedCount: number;
   heldCount: number;
   requiredProfileFields: string[];
@@ -69,12 +68,20 @@ export function checkEligibility(
 ): EligibilityResult {
   if (duplicate)
     return { ok: false, missing: [], reason: "You already have a registration for this event." };
-  if (event.status !== "open" || now < event.regOpenAt || now >= event.regCloseAt)
+  if (
+    event.status !== "open" ||
+    !event.regOpenAt ||
+    !event.regCloseAt ||
+    event.capacity === undefined ||
+    now < event.regOpenAt ||
+    now >= event.regCloseAt
+  )
     return { ok: false, missing: [], reason: "Registration is not open for this event." };
   if (event.confirmedCount + event.heldCount >= event.capacity)
     return { ok: false, missing: [], reason: "This event is full." };
   const maleCategory = event.category === "M" || event.category === "men";
   const femaleCategory = event.category === "W" || event.category === "women";
+  const openCategory = event.category === "open" || event.category === "mixed";
   if (
     user.gender &&
     ((maleCategory && user.gender !== "male") || (femaleCategory && user.gender !== "female"))
@@ -97,12 +104,11 @@ export function checkEligibility(
   )
     return { ok: false, missing: [], reason: "Your programme is not eligible for this event." };
   const missing = new Set<string>();
-  if (!profileSchema.shape.name.safeParse(user.name).success) missing.add("name");
+  if (!user.name) missing.add("name");
   if (!user.collegeId) missing.add("college");
-  if (!user.gender || !profileSchema.shape.gender.safeParse(user.gender).success) missing.add("gender");
-  if (!user.phone || !profileSchema.shape.phone.safeParse(user.phone).success) missing.add("phone");
-  const rollNumber = profileSchema.shape.rollNumber.safeParse(user.rollNumber);
-  if (!rollNumber.success || !rollNumber.data) missing.add("rollNumber");
+  if (!user.gender) missing.add("gender");
+  if (!user.phone) missing.add("phone");
+  if (!user.rollNumber) missing.add("rollNumber");
   for (const field of event.requiredProfileFields) {
     if (field === "idDoc") {
       if (!user.idDocKey) missing.add(field);

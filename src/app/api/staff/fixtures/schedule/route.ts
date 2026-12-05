@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { can } from "@/lib/authz";
+import { canTransitionFixtureStatus } from "@/lib/fixture-status";
 import { connectDb } from "@/lib/db";
 import { formatEventDateTime } from "@/lib/time";
 import { AuditLog } from "@/models/AuditLog";
@@ -12,7 +13,7 @@ import { Notification } from "@/models/Notification";
 import { Registration } from "@/models/Registration";
 import { Venue } from "@/models/Venue";
 import { currentUser } from "@/server/current-user";
-import { publishScoreUpdate } from "@/server/score-realtime";
+import { publishScoreUpdate } from "@/server/messaging";
 import { badOrigin, sameOrigin } from "@/server/staff-route";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +22,7 @@ const common = { eventId: id, fixtureId: id };
 const inputSchema = z.discriminatedUnion("status", [
   z.object({ ...common, status: z.literal("scheduled"), start: z.iso.datetime({ offset: true }), venueId: id }).strict(),
   z.object({ ...common, status: z.literal("postponed") }).strict(),
+  z.object({ ...common, status: z.literal("cancelled") }).strict(),
 ]);
 
 export async function POST(request: Request) {
@@ -47,9 +49,9 @@ export async function POST(request: Request) {
       changed = false;
       const fixture = await Fixture.findOne({ _id: data.fixtureId, eventId: data.eventId }).session(session);
       if (!fixture) throw new ScheduleError("Fixture not found.", 404);
-      if (!["scheduled", "postponed"].includes(fixture.status)) {
-        throw new ScheduleError("A live or completed fixture cannot be rescheduled.", 409);
-      }
+      if (!canTransitionFixtureStatus(fixture.status, data.status))
+        throw new ScheduleError("Invalid fixture status transition.", 409);
+      if (fixture.status === data.status && data.status !== "scheduled") return;
       const event = await Event.findById(data.eventId).select("title slug").session(session)
         .lean<{ title: string; slug: string }>();
       if (!event) throw new ScheduleError("Event not found.", 404);
@@ -81,7 +83,9 @@ export async function POST(request: Request) {
       const users = [...new Set(registrations.map((registration) => String(registration.userId)))];
       const body = data.status === "postponed"
         ? `Your ${event.title} fixture has been postponed.`
-        : `Your ${event.title} fixture is scheduled for ${formatEventDateTime(data.start)} at ${venueName}.`;
+        : data.status === "cancelled"
+          ? `Your ${event.title} fixture has been cancelled.`
+          : `Your ${event.title} fixture is scheduled for ${formatEventDateTime(data.start)} at ${venueName}.`;
       if (users.length) await Notification.insertMany(users.map((userId) => ({
         userId, kind: "announcement", title: "Fixture schedule changed", body,
         link: `/events/${event.slug}`, dedupeKey: `fixture-schedule:${changeId}:${userId}`,
@@ -96,7 +100,9 @@ export async function POST(request: Request) {
   } finally { await session.endSession(); }
   if (changed) {
     try {
-      await publishScoreUpdate(data.eventId);
+      await Promise.all([
+        publishScoreUpdate(data.eventId),
+      ]);
     } catch {
       console.warn("Realtime fixture publication failed; clients must poll for updates.");
     }

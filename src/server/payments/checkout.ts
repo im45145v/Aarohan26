@@ -5,13 +5,14 @@ import { z } from "zod";
 import { getNow } from "@/lib/clock";
 import { getPaymentsEnv } from "@/lib/env";
 import { connectDb } from "@/lib/db";
-import { calculatePrice } from "@/server/payments/pricing";
-import { razorpayGateway } from "@/server/payments/gateway";
+import { calculatePrice, calculateTax } from "@/server/payments/pricing";
+import { razorpayGateway, selectPaymentProvider } from "@/server/payments/gateway";
 import { Event } from "@/models/Event";
 import { Order } from "@/models/Order";
 import { Registration } from "@/models/Registration";
 import { SeatHold } from "@/models/SeatHold";
 import { Team } from "@/models/Team";
+import { FestSettings } from "@/models/FestSettings";
 import type { AuthzUser } from "@/lib/authz";
 
 const checkoutSchema = z
@@ -187,6 +188,12 @@ async function createLocalOrder(
 
     const event = await Event.findById(eventId).session(session).lean();
     if (!event) throw new CheckoutError("Event not found.", 404);
+    const festSettings = await FestSettings.findById("fest")
+      .select("gstRateBps")
+      .session(session)
+      .lean<{ gstRateBps?: number }>();
+    if (festSettings?.gstRateBps === undefined)
+      throw new CheckoutError("Checkout is unavailable until the GST rate is confirmed.", 503);
     if (
       registrations.length === 0 ||
       registrations.some((registration) => registration.status !== "pending_payment")
@@ -211,7 +218,7 @@ async function createLocalOrder(
     if (team && paymentMode === "captain" && registrations.length !== memberCount)
       throw new CheckoutError("The team roster changed. Submit the team again.", 409);
 
-    const amountPaise = team
+    const basePaise = team
       ? calculatePrice(
           paymentMode === "split"
             ? {
@@ -229,6 +236,10 @@ async function createLocalOrder(
               },
         )
       : calculatePrice({ participation: "solo", feePaise: event.feePaise });
+    const taxPaise = calculateTax(basePaise, festSettings.gstRateBps);
+    const amountPaise = basePaise + taxPaise;
+    if (!Number.isSafeInteger(amountPaise))
+      throw new CheckoutError("The calculated total exceeds the supported amount.", 400);
     if (amountPaise === 0) {
       // Free registrations should normally already have been confirmed by Step 4.
       throw new CheckoutError("This registration is free and does not need checkout.", 409);
@@ -267,7 +278,11 @@ async function createLocalOrder(
       .lean();
     if (
       !hold &&
-      (event.status !== "open" || event.regOpenAt > now || event.regCloseAt <= now)
+      (event.status !== "open" ||
+        !event.regOpenAt ||
+        !event.regCloseAt ||
+        event.regOpenAt > now ||
+        event.regCloseAt <= now)
     )
       throw new CheckoutError("Registration is closed.", 409);
     if (!hold) {
@@ -295,11 +310,15 @@ async function createLocalOrder(
               eventTitle: event.title,
               registrationIds,
               ...(team ? { teamId: team._id } : {}),
+              basePaise,
+              taxPaise,
               amountPaise,
               description: team ? `${event.title} team entry` : event.title,
             },
           ],
           totalPaise: amountPaise,
+          basePaise,
+          taxPaise,
           currency: "INR",
           status: "created",
           gateway: "razorpay",
@@ -381,7 +400,12 @@ export async function createCheckout(actor: AuthzUser, input: unknown): Promise<
     throw new CheckoutError("Checkout is being prepared. Try again in a moment.", 409);
   }
 
-  const created = await razorpayGateway.createOrder({
+  const provider = selectPaymentProvider(
+    getPaymentsEnv().PAYMENT_PROVIDER,
+    getPaymentsEnv().NODE_ENV,
+    { razorpay: razorpayGateway },
+  );
+  const created = await provider.createOrder({
     amountPaise: claim.totalPaise,
     receipt: shortReceiptId(String(claim._id)),
     localOrderId: String(claim._id),
@@ -436,7 +460,11 @@ export async function verifyCheckoutHint(
   if (!parsed.success) return false;
   const order = await Order.findOne({ _id: orderId, userId: actor.id }).lean();
   if (!order?.gatewayOrderId || parsed.data.razorpay_order_id !== order.gatewayOrderId) return false;
-  return razorpayGateway.verifyClientResult({
+  return selectPaymentProvider(
+    getPaymentsEnv().PAYMENT_PROVIDER,
+    getPaymentsEnv().NODE_ENV,
+    { razorpay: razorpayGateway },
+  ).verifyClientResult({
     orderId: order.gatewayOrderId,
     paymentId: parsed.data.razorpay_payment_id,
     signature: parsed.data.razorpay_signature,

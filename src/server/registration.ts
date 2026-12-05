@@ -4,7 +4,9 @@ import mongoose, { type ClientSession } from "mongoose";
 import { z } from "zod";
 import { can, type AuthzUser } from "@/lib/authz";
 import { getNow } from "@/lib/clock";
+import { demoVisibilityFilter } from "@/lib/demo-data";
 import { connectDb } from "@/lib/db";
+import { getServerEnv } from "@/lib/env";
 import {
   canTransition,
   checkEligibility,
@@ -18,6 +20,7 @@ import {
   type RegistrationStatus,
 } from "@/lib/registration-rules";
 import { AuditLog } from "@/models/AuditLog";
+import { College } from "@/models/College";
 import { Event } from "@/models/Event";
 import { Registration } from "@/models/Registration";
 import { Team } from "@/models/Team";
@@ -94,9 +97,19 @@ async function person(id: string, session: ClientSession): Promise<Person> {
   return user;
 }
 async function eventById(id: string, session: ClientSession): Promise<EventRow> {
-  const event = await Event.findById(id).session(session).lean<EventRow>();
+  const event = await Event.findOne({
+    _id: id,
+    ...demoVisibilityFilter(getServerEnv().NEXT_PUBLIC_DEMO),
+  }).session(session).lean<EventRow>();
   if (!event) throw new RegistrationError("Event not found.", 404);
   return event;
+}
+async function ensureParticipatingCollege(user: Person, session: ClientSession) {
+  if (
+    !user.collegeId ||
+    !(await College.exists({ _id: user.collegeId, registrationEnabled: true }).session(session))
+  )
+    throw new RegistrationError("Choose one of the participating colleges.", 400, ["college"]);
 }
 async function teamById(id: string, session: ClientSession): Promise<TeamRow> {
   const team = await Team.findById(id).session(session).lean<TeamRow>();
@@ -171,12 +184,15 @@ export async function registerSolo(actor: AuthzUser, input: unknown) {
   const id = idSchema.parse(input);
   return transaction(async (session) => {
     const user = await person(actor.id, session);
+    await ensureParticipatingCollege(user, session);
     const event = await eventById(id, session);
     if (event.participation !== "solo") throw new RegistrationError("This is a team event.");
-    const duplicate = Boolean(
-      await Registration.exists({ userId: user._id, eventId: event._id }).session(session),
-    );
-    eligible(user, event, duplicate);
+    const existing = await Registration.findOne({ userId: user._id, eventId: event._id })
+      .session(session)
+      .lean<RegistrationRow>();
+    const pending = existing && ["pending_college_approval", "pending_payment"].includes(existing.status);
+    eligible(user, event, Boolean(existing && !pending));
+    if (pending) return { id: String(existing._id), status: existing.status };
     const status = destination(event);
     if (status === "confirmed") await reserve(event, session);
     const [registration] = await Registration.create(
@@ -200,6 +216,7 @@ export async function createTeam(actor: AuthzUser, eventInput: unknown, nameInpu
   const name = teamNameSchema.parse(nameInput);
   return transaction(async (session) => {
     const user = await person(actor.id, session);
+    await ensureParticipatingCollege(user, session);
     const event = await eventById(id, session);
     if (event.participation !== "team") throw new RegistrationError("This is an individual event.");
     eligible(
@@ -241,6 +258,7 @@ export async function joinTeam(actor: AuthzUser, input: unknown, eventInput?: un
   const expectedEvent = eventInput === undefined ? undefined : idSchema.parse(eventInput);
   return transaction(async (session) => {
     const user = await person(actor.id, session);
+    await ensureParticipatingCollege(user, session);
     const team = await Team.findOne({ inviteCode }).session(session).lean<TeamRow>();
     if (!team) throw new RegistrationError("Invite code not found.", 404);
     if (expectedEvent && String(team.eventId) !== expectedEvent)
@@ -326,6 +344,7 @@ export async function submitTeam(actor: AuthzUser, input: unknown) {
     let women = 0;
     for (const member of members) {
       const user = await person(String(member.userId), session);
+      await ensureParticipatingCollege(user, session);
       eligible(user, event);
       if (String(user.collegeId) !== String(team.collegeId))
         throw new RegistrationError("Everyone on a team must be from the same college.");

@@ -71,6 +71,7 @@ export const serverEnvSchema = z.object({
   S3_BUCKET_CERTIFICATES: optional(z.string()),
   RAZORPAY_KEY_SECRET: optional(z.string()),
   RAZORPAY_WEBHOOK_SECRET: optional(z.string()),
+  PAYMENT_PROVIDER: optional(z.enum(["manual-upi", "razorpay", "stub"])),
   SEAT_HOLD_MINUTES: optional(z.coerce.number().int().positive()),
   ABLY_API_KEY: optional(z.string()),
   VAPID_PRIVATE_KEY: optional(z.string()),
@@ -151,8 +152,11 @@ export function getPaymentsEnv() {
       NEXT_PUBLIC_RAZORPAY_KEY_ID: z.string().min(1),
       RAZORPAY_KEY_SECRET: z.string().min(1),
       RAZORPAY_WEBHOOK_SECRET: z.string().min(1),
+      PAYMENT_PROVIDER: z.enum(["manual-upi", "razorpay", "stub"]).optional(),
     })
     .safeParse(process.env);
   if (!parsed.success) throw new Error(`Invalid payments environment:\n${format(parsed.error)}`);
+  if (!parsed.data.PAYMENT_PROVIDER && parsed.data.NODE_ENV === "production")
+    throw new Error("PAYMENT_PROVIDER must be explicitly configured in production.");
   return parsed.data;
 }

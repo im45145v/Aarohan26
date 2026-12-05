@@ -1,19 +1,14 @@
 import { describe, expect, it } from "vitest";
-import eventDetails from "../skills/event-context/references/event.json";
-import { colleges } from "../scripts/seed-base";
 import {
   catalogEntries,
   catalogEventSlug,
   demoCatalogEntries,
   demoCatalogUpsertFilter,
 } from "../scripts/seed-catalog";
+import { collegeSeedEntries } from "../scripts/seed-base";
+import eventDetails from "../skills/event-context/references/event.json";
 
 describe("demo catalog seeding", () => {
-  it("seeds only the participating colleges from the event context", () => {
-    expect(colleges.map((college) => college.shortName)).toEqual(eventDetails.colleges);
-    expect(new Set(colleges.map((college) => college.slug)).size).toBe(colleges.length);
-  });
-
   it("uses isolated slugs without changing real catalog slugs", () => {
     expect(catalogEventSlug("Cricket Men", false)).toBe("cricket-men");
     expect(catalogEventSlug("Cricket Men", true)).toBe("demo-catalog-cricket-men");
@@ -56,6 +51,12 @@ describe("demo catalog seeding", () => {
       category: "M",
       format: "individual-draw",
     });
+  });
+
+  it("seeds only the official participating colleges for registration", () => {
+    expect(collegeSeedEntries.map((college) => college.name)).toEqual(eventDetails.colleges);
+    expect(collegeSeedEntries.every((college) => college.registrationEnabled)).toBe(true);
+    expect(collegeSeedEntries.every((college) => college.city === "To be announced")).toBe(true);
   });
 
   it("uses obviously fake names for demo-only events", () => {

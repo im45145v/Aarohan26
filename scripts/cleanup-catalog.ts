@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { loadScriptEnv } from "../src/lib/env";
 import { connectDb } from "../src/lib/db";
 import { Event } from "../src/models/Event";
-import sportsData from "../.github/skills/event-context/references/sports.json";
+import sportsData from "../skills/event-context/references/sports.json";
 
 const officialSlugs = new Set(
   sportsData.sports.flatMap((sport) => sport.categories.map((category) => category.id)),

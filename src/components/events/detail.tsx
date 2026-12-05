@@ -90,8 +90,9 @@ export function EventDetail({
           <p className="text-muted mt-2 text-sm">College approval is required.</p>
         )}
         <p className="text-muted mt-2 text-sm">
-          Registration: {formatEventDateTime(event.regOpenAt, timeZone)} –{" "}
-          {formatEventDateTime(event.regCloseAt, timeZone)} ({timeZone}).
+          Registration: {event.regOpenAt && event.regCloseAt
+            ? `${formatEventDateTime(event.regOpenAt, timeZone)} – ${formatEventDateTime(event.regCloseAt, timeZone)} (${timeZone})`
+            : "To be announced."}
         </p>
       </section>
       <section className="mt-6">
