@@ -3,31 +3,31 @@ import { College } from "../src/models/College";
 import { FestSettings } from "../src/models/FestSettings";
 import { seedCatalog } from "./seed-catalog";
 
-const colleges = [
+export const colleges = [
   { name: "IIM Ranchi", shortName: "IIM Ranchi", slug: "iim-ranchi", city: "Ranchi" },
   {
-    name: "IIM Calcutta",
-    shortName: "IIM Calcutta",
-    slug: "iim-calcutta",
-    city: "Kolkata",
-  },
-  {
     name: "IIM Bodh Gaya",
-    shortName: "IIM Bodh Gaya",
+    shortName: "IIM BG",
     slug: "iim-bodh-gaya",
     city: "Bodh Gaya",
+  },
+  {
+    name: "IIM Raipur",
+    shortName: "IIM Raipur",
+    slug: "iim-raipur",
+    city: "TBA",
+  },
+  {
+    name: "IIM Guwahati",
+    shortName: "IIM Guwahati",
+    slug: "iim-guwahati",
+    city: "TBA",
   },
   {
     name: "IIM Sambalpur",
     shortName: "IIM Sambalpur",
     slug: "iim-sambalpur",
     city: "Sambalpur",
-  },
-  {
-    name: "IIM Shillong",
-    shortName: "IIM Shillong",
-    slug: "iim-shillong",
-    city: "Shillong",
   },
 ];
 

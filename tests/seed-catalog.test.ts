@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import eventDetails from "../skills/event-context/references/event.json";
+import { colleges } from "../scripts/seed-base";
 import {
   catalogEntries,
   catalogEventSlug,
@@ -7,6 +9,11 @@ import {
 } from "../scripts/seed-catalog";
 
 describe("demo catalog seeding", () => {
+  it("seeds only the participating colleges from the event context", () => {
+    expect(colleges.map((college) => college.shortName)).toEqual(eventDetails.colleges);
+    expect(new Set(colleges.map((college) => college.slug)).size).toBe(colleges.length);
+  });
+
   it("uses isolated slugs without changing real catalog slugs", () => {
     expect(catalogEventSlug("Cricket Men", false)).toBe("cricket-men");
     expect(catalogEventSlug("Cricket Men", true)).toBe("demo-catalog-cricket-men");
