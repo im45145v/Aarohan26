@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { catalogEventSlug, demoCatalogUpsertFilter } from "../scripts/seed-catalog";
+import {
+  catalogEntries,
+  catalogEventSlug,
+  demoCatalogEntries,
+  demoCatalogUpsertFilter,
+} from "../scripts/seed-catalog";
 
 describe("demo catalog seeding", () => {
   it("uses isolated slugs without changing real catalog slugs", () => {
@@ -25,5 +30,34 @@ describe("demo catalog seeding", () => {
       slug: "demo-catalog-cricket-men",
       isDemo: true,
     });
+  });
+
+  it("matches the official 15-category catalog and leaves team configuration TBA", () => {
+    expect(catalogEntries).toHaveLength(15);
+    expect(catalogEntries.every((entry) => entry.feePaise === 79900)).toBe(true);
+    expect(catalogEntries.every((entry) => !("teamMin" in entry) && !("teamMax" in entry))).toBe(
+      true,
+    );
+    expect(catalogEntries.map(({ slug }) => slug)).toContain("athletics-mw");
+    expect(catalogEntries.find(({ slug }) => slug === "athletics-mw")).toMatchObject({
+      title: "Athletics (M+W)",
+      category: "open",
+      format: "track-field",
+    });
+    expect(catalogEntries.find(({ slug }) => slug === "badminton-m")).toMatchObject({
+      title: "Badminton (M)",
+      category: "M",
+      format: "individual-draw",
+    });
+  });
+
+  it("uses obviously fake names for demo-only events", () => {
+    expect(demoCatalogEntries.map(({ title }) => title)).toEqual([
+      "Demo Event Alpha",
+      "Demo Event Beta",
+      "Demo Event Gamma",
+      "Demo Event Delta",
+      "Demo Event Epsilon",
+    ]);
   });
 });

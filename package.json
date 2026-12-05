@@ -21,6 +21,7 @@
     "test": "vitest run",
     "seed": "tsx scripts/seed.ts",
     "seed:demo": "tsx scripts/seed-demo.ts",
+    "catalog:cleanup": "tsx scripts/cleanup-catalog.ts",
     "retention": "tsx scripts/retention.ts",
     "smoke": "node scripts/smoke.mjs",
     "staging-load-check": "node scripts/staging-load-check.mjs",

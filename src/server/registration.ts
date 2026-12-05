@@ -106,6 +106,11 @@ async function teamById(id: string, session: ClientSession): Promise<TeamRow> {
 function eligible(user: Person, event: EventRow, duplicate = false) {
   const result = checkEligibility(user, event, getNow(), duplicate);
   if (!result.ok) throw new RegistrationError(result.reason, 400, result.missing);
+  if (
+    event.participation === "team" &&
+    (event.teamMin === undefined || event.teamMax === undefined)
+  )
+    throw new RegistrationError("Team size is yet to be announced.");
 }
 function assertEditable(team: TeamRow) {
   if (team.status !== "draft" || team.lockedAt) throw new RegistrationError("This team is locked.");

@@ -32,11 +32,32 @@ const event = {
   status: "open",
 };
 describe("event validation", () => {
-  it("accepts valid team events and rejects reversed or missing sizes", () => {
+  it("accepts team events with TBA sizes and rejects incomplete or reversed sizes", () => {
     expect(schema.safeParse(event).success).toBe(true);
     expect(schema.safeParse({ ...event, slots: [] }).success).toBe(true);
+    expect(
+      schema.safeParse({
+        ...event,
+        teamMin: undefined,
+        teamMax: undefined,
+        minWomen: undefined,
+      }).success,
+    ).toBe(true);
     expect(schema.safeParse({ ...event, teamMin: 5, teamMax: 3 }).success).toBe(false);
     expect(schema.safeParse({ ...event, teamMin: undefined }).success).toBe(false);
+  });
+  it("accepts official category values and competition formats", () => {
+    expect(schema.safeParse({ ...event, category: "open", format: "team-boards" }).success).toBe(
+      true,
+    );
+    expect(
+      schema.safeParse({
+        ...event,
+        category: "M",
+        format: "team-roster",
+        minWomen: undefined,
+      }).success,
+    ).toBe(true);
   });
   it("rejects team fields on solo events, negative prices and reversed registration dates", () => {
     expect(schema.safeParse({ ...event, participation: "solo" }).success).toBe(false);

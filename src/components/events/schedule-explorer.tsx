@@ -418,9 +418,9 @@ export function ScheduleExplorer({
               className="border-input-border bg-surface mt-1 min-h-11 w-full rounded-lg border px-2 text-sm"
             >
               <option value="">All categories</option>
-              <option value="men">Men</option>
-              <option value="women">Women</option>
-              <option value="mixed">Mixed</option>
+              <option value="M">M</option>
+              <option value="W">W</option>
+              <option value="open">Open</option>
             </select>
           </label>
           <label className="text-xs font-medium">

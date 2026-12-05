@@ -47,7 +47,7 @@ export type EligibilityUser = {
   emergencyContact?: { name?: string; phone?: string; relation?: string };
 };
 export type EligibilityEvent = {
-  category: "men" | "women" | "mixed";
+  category: "M" | "W" | "open" | "men" | "women" | "mixed";
   status: string;
   regOpenAt: Date;
   regCloseAt: Date;
@@ -72,15 +72,17 @@ export function checkEligibility(
     return { ok: false, missing: [], reason: "Registration is not open for this event." };
   if (event.confirmedCount + event.heldCount >= event.capacity)
     return { ok: false, missing: [], reason: "This event is full." };
+  const maleCategory = event.category === "M" || event.category === "men";
+  const femaleCategory = event.category === "W" || event.category === "women";
+  const openCategory = event.category === "open" || event.category === "mixed";
   if (
     user.gender &&
-    ((event.category === "men" && user.gender !== "male") ||
-      (event.category === "women" && user.gender !== "female"))
+    ((maleCategory && user.gender !== "male") || (femaleCategory && user.gender !== "female"))
   )
     return {
       ok: false,
       missing: [],
-      reason: `This event is for ${event.category}; other gender selections can enter mixed events.`,
+      reason: `This event is for ${maleCategory ? "men" : "women"}; other gender selections can enter open events.`,
     };
   if (
     user.collegeId &&
@@ -97,7 +99,7 @@ export function checkEligibility(
   const missing = new Set<string>();
   if (!user.name) missing.add("name");
   if (!user.collegeId) missing.add("college");
-  if (event.category !== "mixed" && !user.gender) missing.add("gender");
+  if (!openCategory && !user.gender) missing.add("gender");
   for (const field of event.requiredProfileFields) {
     if (field === "idDoc") {
       if (!user.idDocKey) missing.add(field);

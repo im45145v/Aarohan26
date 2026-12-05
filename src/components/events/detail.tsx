@@ -71,7 +71,9 @@ export function EventDetail({
         <p className="text-muted mt-2 text-sm">
           Category: {event.category}.{" "}
           {event.participation === "team"
-            ? `Team size: ${event.teamMin}–${event.teamMax}${event.minWomen ? `; at least ${event.minWomen} women` : ""}.`
+            ? event.teamMin !== undefined && event.teamMax !== undefined
+              ? `Team size: ${event.teamMin}–${event.teamMax}${event.minWomen ? `; at least ${event.minWomen} women` : ""}.`
+              : "Team size: To be announced."
             : "Individual event."}
         </p>
         <p className="text-muted mt-2 text-sm">

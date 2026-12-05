@@ -7,6 +7,7 @@ const schema = new Schema(
     kind: { type: String, required: true },
     mapPoint: { x: { type: Number, min: 0, max: 100 }, y: { type: Number, min: 0, max: 100 } },
     notes: String,
+    isDemo: { type: Boolean, default: false, index: true },
   },
   { timestamps: true },
 );

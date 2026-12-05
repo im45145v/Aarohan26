@@ -17,7 +17,7 @@ const slug = z
 export const filterSchema = z.object({
   day: z.iso.date().optional(),
   sport: slug.optional(),
-  category: z.enum(["men", "women", "mixed"]).optional(),
+  category: z.enum(["M", "W", "open", "men", "women", "mixed"]).optional(),
   participation: z.enum(["solo", "team"]).optional(),
   price: z.enum(["free", "paid"]).optional(),
   venue: slug.optional(),
@@ -39,8 +39,9 @@ export type CatalogEvent = {
   slug: string;
   title: string;
   sport: CatalogSport;
-  category: "men" | "women" | "mixed";
+  category: "M" | "W" | "open" | "men" | "women" | "mixed";
   participation: "solo" | "team";
+  format?: "team-roster" | "team-boards" | "team-rubbers" | "individual-draw" | "track-field";
   teamMin?: number;
   teamMax?: number;
   minWomen?: number;
@@ -73,6 +74,7 @@ type RawEvent = {
   sportId: Types.ObjectId;
   category: CatalogEvent["category"];
   participation: CatalogEvent["participation"];
+  format?: CatalogEvent["format"];
   teamMin?: number;
   teamMax?: number;
   minWomen?: number;
@@ -106,7 +108,8 @@ export async function listSports(): Promise<CatalogSport[]> {
 }
 export async function listVenues(): Promise<CatalogVenue[]> {
   await connectDb();
-  const rows = await Venue.find().sort({ name: 1 }).lean<RawVenue[]>();
+  const demoFilter = demoVisibilityFilter(getServerEnv().NEXT_PUBLIC_DEMO);
+  const rows = await Venue.find(demoFilter).sort({ name: 1 }).lean<RawVenue[]>();
   return rows.map((row) => ({
     id: String(row._id),
     name: row.name,
@@ -168,6 +171,7 @@ async function loadCatalog(mockNow?: string): Promise<CatalogEvent[]> {
       sport,
       category: event.category,
       participation: event.participation,
+      format: event.format,
       teamMin: event.teamMin,
       teamMax: event.teamMax,
       minWomen: event.minWomen,

@@ -177,7 +177,7 @@ export async function seedDemoAttendees() {
     { upsert: true, returnDocument: "after" },
   );
 
-  const cricket = await eventBySlug("demo-catalog-cricket-men");
+  const cricket = await eventBySlug("demo-catalog-demo-event-alpha");
   const cricketMembers = users.slice(0, 11);
   const cricketTeam = await Team.findOneAndUpdate(
     { eventId: cricket._id, name: "Demo IIM Ranchi XI", isDemo: true },
@@ -206,7 +206,7 @@ export async function seedDemoAttendees() {
     );
   }
 
-  const basketball = await eventBySlug("demo-catalog-basketball-3x3-mixed");
+  const basketball = await eventBySlug("demo-catalog-demo-event-beta");
   const basketballMembers = users.slice(11, 14);
   const calcutta = collegeBySlug.get("iim-calcutta");
   if (!calcutta) throw new Error("Demo IIM Calcutta college is missing.");
@@ -232,19 +232,19 @@ export async function seedDemoAttendees() {
     await upsertRegistration(user, basketball, calcutta._id, "pending_payment", basketballTeam._id);
   }
 
-  const tableTennis = await eventBySlug("demo-catalog-table-tennis-singles-mixed");
+  const tableTennis = await eventBySlug("demo-catalog-demo-event-gamma");
   for (const user of [users[14], users[17], users[20], users[23]]) {
     const profile = demoParticipants.find((item) => item.email === user?.email);
     const college = profile ? collegeBySlug.get(profile.collegeSlug) : undefined;
     if (!user || !college) throw new Error("Demo table tennis participant is missing.");
     await upsertRegistration(user, tableTennis, college._id, "confirmed");
   }
-  const badmintonMen = await eventBySlug("demo-catalog-badminton-singles-men");
+  const badmintonMen = await eventBySlug("demo-catalog-demo-event-delta");
   for (const user of [users[11], users[13]]) {
     if (!user) throw new Error("Demo badminton participant is missing.");
     await upsertRegistration(user, badmintonMen, calcutta._id, "pending_payment");
   }
-  const badmintonWomen = await eventBySlug("demo-catalog-badminton-singles-women");
+  const badmintonWomen = await eventBySlug("demo-catalog-demo-event-epsilon");
   const bodhGaya = collegeBySlug.get("iim-bodh-gaya");
   if (!bodhGaya) throw new Error("Demo IIM Bodh Gaya college is missing.");
   for (const user of [users[14], users[15], users[16]]) {

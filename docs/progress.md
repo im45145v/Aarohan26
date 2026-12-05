@@ -49,11 +49,13 @@ Try the phases: `/?mockNow=2026-10-01T00:00:00Z` (teaser), `2026-11-25T00:00:00Z
 
 ## Step 3: Public events catalog
 
-- `pnpm seed` adds 10 placeholder sports, 5 venues and 16 example events. The catalog upserts only missing records: subsequent seeds do not reset event edits or registration counts. The example slots use the first three configured fest days; update the dates and sample rules before publication.
+- `pnpm seed` upserts the 11 sports and exactly 15 event categories in `.github/skills/event-context/references/sports.json`; event titles, slugs, categories and formats come from that source. Fees use `event.json`'s Rs 799 per person + GST. The seed leaves team sizes unset and slots empty, and displays TBA instead of invented rules. It does not create venues or overwrite existing event edits or registration counts.
 - `/events` is publicly browsable and filterable by day, sport, category, participation, price, venue, registration state and text. `/events/[slug]` provides a shareable detail page and Open Graph metadata. On desktop it shows the list beside the selected detail; on mobile it replaces the list. Dates use `FEST_TIMEZONE` (Asia/Kolkata in the example).
 - `src/lib/event-schema.ts` validates event configurations including team sizes and fest boundaries; `src/server/events.ts` derives registration state from the window and confirmed capacity, with a 24-hour closing-soon threshold. `?mockNow=ISO` is honoured on catalog requests only when `ALLOW_MOCK_NOW=true`. The fee display uses integer paise. Register remains a placeholder for step 4.
 - Catalog pages are network-only for now: `/events` was removed from the service-worker precache to avoid serving stale registration states. Offline catalog data is a later step.
 - `MONGO_TEST_URI='mongodb://…/?directConnection=true' pnpm test` also runs catalog integration tests against an isolated temporary database. The usual `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` commands remain available.
+- Demo catalog records use obviously fake titles and are created only by `pnpm seed:demo`; demo fixtures use a separately seeded `Demo Ground`. `pnpm catalog:cleanup` lists non-demo events whose slugs are not official categories in dry-run mode; pass `--apply` to archive them while retaining linked registrations.
+- Catalog correction verification: `pnpm typecheck` and `pnpm lint` pass; `pnpm test` passes 281 tests with 49 skipped. `pnpm build` passes its 4-test pre-build inventory and Next.js compilation, but the environment terminates it with exit 143 during Next.js's lint/type-check stage. A direct `next build --no-lint` also compiles successfully before termination during Next.js type validation; standalone typecheck and lint pass.
 
 ## Step 4: Registration and teams
 

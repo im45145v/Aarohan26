@@ -22,6 +22,11 @@ const user = { name: "Player", collegeId: "college-a", programme: "MBA" };
 
 describe("registration eligibility", () => {
   it.each([
+    ["M", "male", true],
+    ["M", "female", false],
+    ["W", "female", true],
+    ["W", "male", false],
+    ["open", "other", true],
     ["men", "male", true],
     ["men", "female", false],
     ["men", "other", false],

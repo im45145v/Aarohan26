@@ -305,8 +305,8 @@ Read first:
 5. skills/event-app-design-style/SKILL.md (section 6 "Session / event tile", "Chips and filters", "Segmented control", section 2 category pastels)
 
 Do this:
-- Models in src/models: Sport, Venue, Event (fields and indexes as in docs/build-plan.md "Data model"). Event config includes: category (men | women | mixed), participation (solo | team) with teamMin/teamMax, feePaise + feeUnit (per_person | per_team), teamPayment (captain | split), capacity, regOpenAt/regCloseAt, collegeApproval (boolean, default false), requiredProfileFields (subset of: phone, gender, rollNumber, emergencyContact, tshirtSize, idDoc), eligibility, slots[] with venueId, rules, status, featured. Validate with zod: teamMin <= teamMax, team events need teamMin >= 2, solo events have no team fields, feePaise >= 0 (0 = free), regCloseAt after regOpenAt, slots in the fest dates.
-- Seed (extend scripts/seed.ts, idempotent): about 10 sports with a pastel colorKey each (Cricket, Football, Basketball, Volleyball, Badminton, Table Tennis, Chess, Athletics 100m, Tug of War, Throwball or Carrom), 4-5 venues with mapPoint percentages, and 14-20 events mixing men/women/mixed, solo and team (for example Badminton Singles Men/Women solo, Football 7-a-side team 7-12, Basketball 3x3 mixed team 3-5 with minWomen 1, Chess solo mixed, Tug of War team 8-10). Fees from free to a few hundred rupees in paise, at least two events with collegeApproval true, at least one with teamPayment split, one free event, one with a closed registration window and one full event (capacity reached via confirmedCount). Slots span the three fest days in Asia/Kolkata.
+- Models in src/models: Sport, Venue, Event (fields and indexes as in docs/build-plan.md "Data model"). Event config includes: category (M | W | open), format, participation (solo | team) with optional teamMin/teamMax while sizes are TBA, feePaise + feeUnit (per_person | per_team), teamPayment (captain | split), capacity, regOpenAt/regCloseAt, collegeApproval (boolean, default false), requiredProfileFields (subset of: phone, gender, rollNumber, emergencyContact, tshirtSize, idDoc), eligibility, slots[] with venueId, rules, status, featured. Validate with zod: provided team sizes must be a complete valid pair, solo events have no team fields, feePaise >= 0 (0 = free), regCloseAt after regOpenAt, slots in the fest dates.
+- Seed (idempotent): source the 11 sports and 15 category events from `.github/skills/event-context/references/sports.json`, with their source labels, ids, M/W/open category, and format. Read the per-person fee from `event.json` (integer paise). Do not invent team sizes, venues or slots; leave team sizes unset, slots empty, and show TBA where needed. `pnpm seed:demo` may add only clearly fake, `isDemo`-marked events and fixtures. `pnpm catalog:cleanup` lists non-demo events whose slugs are not among the official category ids; it is dry-run by default and `--apply` archives rather than deletes them so linked registrations remain intact.
 - Server data layer src/server/events.ts: listEvents(filters), getEventBySlug, listSports, listVenues. Filters: day, sport, category, participation (solo/team), price (free/paid), venue, "open now", text search. Return a derived registrationState for the viewer-less case: upcoming | open | closing_soon | closed | full, computed from the window, capacity and the event clock (src/lib/clock.ts).
 - UI under the Events tab: a catalog with event tiles exactly per the design skill (left pastel rail by sport, 2-line title, meta row with clock, pin, and category/solo-team badges, fee chip "Free" or "₹300 per team", seats-left text when under 20% remaining), filters in a bottom sheet with an applied-filter status bar and "Reset filters", day tabs for the three fest days plus All, segmented control "All sports | By sport". Event detail page /events/[slug] (opens in place on mobile, master-detail on desktop) with rules, slots, venue, fee, category, team size, eligibility, registration window, and a real primary "Register" button: disabled with a clear reason when closed or full, and otherwise showing a toast "Coming soon" (wiring is step 4). Every event has a shareable URL and Open Graph metadata. Times always in Asia/Kolkata. Skeletons and empty states per the design skill.
 - Money display helper src/lib/money.ts (paise -> "₹300", never floats; unit-test it).
@@ -319,15 +319,15 @@ Acceptance criteria: pnpm seed fills the catalog; filters work and combine; a cl
 ```
 
 **Test before moving on**
-- [ ] After `pnpm seed` (run twice), the catalog shows 14+ events with no duplicates.
+- [ ] After `pnpm seed` (run twice), the catalog has exactly the 15 official category slugs with no duplicates.
 - [ ] Each filter and combination returns the right events; Reset clears them; empty result shows the empty state.
-- [ ] Free, paid per person, paid per team, mixed, women, solo, team badges all render and look consistent with the design skill (rail colour = sport).
-- [ ] The full event says "Full"; the closed one says "Registration closed"; the Register button is disabled with a reason.
+- [ ] Official M, W and Open categories, the source format, and the per-person fee render correctly; team size, venue and schedule remain TBA until configured.
+- [ ] Demo-only full/closed examples are isolated from the real catalog and visibly fake.
 - [ ] Event pages open signed out, at 360px and at 1280px (master-detail).
 - [ ] Times show in IST even if your laptop timezone is different.
-- [ ] Invalid event config (teamMin 5, teamMax 3) is rejected by the zod schema in a unit test.
+- [ ] Invalid event config (teamMin 5, teamMax 3) is rejected, and an event with unset team sizes is accepted as TBA.
 
-**Done when** the catalog is browsable and shareable, and the seed gives you realistic data for steps 4 to 10.
+**Done when** the catalog is browsable and shareable, uses only the official categories in production, and demo fixtures remain isolated for local testing.
 
 ---
 

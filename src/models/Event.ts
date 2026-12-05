@@ -5,8 +5,12 @@ const schema = new Schema(
     sportId: { type: Schema.Types.ObjectId, ref: "Sport", required: true, index: true },
     title: { type: String, required: true },
     slug: { type: String, required: true, unique: true },
-    category: { type: String, enum: ["men", "women", "mixed"], required: true },
+    category: { type: String, enum: ["M", "W", "open", "men", "women", "mixed"], required: true },
     participation: { type: String, enum: ["solo", "team"], required: true },
+    format: {
+      type: String,
+      enum: ["team-roster", "team-boards", "team-rubbers", "individual-draw", "track-field"],
+    },
     teamMin: Number,
     teamMax: Number,
     minWomen: Number,

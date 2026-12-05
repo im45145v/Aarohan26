@@ -84,26 +84,39 @@ export async function seedDemoFixtures(fest: Fest) {
   if (nextDate(nextDate(fest.startDate)) > fest.endDate) {
     throw new Error("The demo bracket requires a three-day fest.");
   }
-  const [sport, venue, colleges] = await Promise.all([
+  const [sport, colleges] = await Promise.all([
     Sport.findOne({ slug: "cricket" }),
-    Venue.findOne({ slug: "main-ground" }),
     College.find({
       slug: {
         $in: ["iim-ranchi", "iim-calcutta", "iim-bodh-gaya", "iim-sambalpur", "iim-shillong"],
       },
     }),
   ]);
-  if (!sport || !venue || colleges.length !== 5) {
+  if (!sport || colleges.length !== 5) {
     throw new Error("Run the normal catalog seed in the demo database first.");
   }
+  const venue = await Venue.findOneAndUpdate(
+    { slug: "demo-ground" },
+    {
+      $setOnInsert: {
+        name: "Demo Ground",
+        slug: "demo-ground",
+        kind: "ground",
+        mapPoint: { x: 25, y: 30 },
+        isDemo: true,
+      },
+    },
+    { upsert: true, returnDocument: "after" },
+  );
   const collegeBySlug = new Map(colleges.map((college) => [college.slug, college]));
   const firstDay = startOfZonedDay(fest.startDate, fest.timeZone);
   const eventData = eventSchemaForFest(fest).parse({
     sportId: String(sport._id),
-    title: "Demo: Cricket Men",
-    slug: "demo-bracket-cricket-men",
-    category: "men",
+    title: "Demo Bracket Event",
+    slug: "demo-bracket-event",
+    category: "M",
     participation: "team",
+    format: "team-roster",
     teamMin: 11,
     teamMax: 15,
     feePaise: 0,
@@ -122,10 +135,13 @@ export async function seedDemoFixtures(fest: Fest) {
     rules: "Example bracket only. This is not a real registration or competition.",
     status: "closed",
   });
-  const existing = await Event.findOne({ slug: eventData.slug })
+  const existingEvent = await Event.findOne({ slug: eventData.slug })
     .select("isDemo")
     .lean<{ isDemo?: boolean }>();
-  const filter = demoCatalogUpsertFilter(eventData.slug, existing ? existing.isDemo : null);
+  const filter = demoCatalogUpsertFilter(
+    eventData.slug,
+    existingEvent ? existingEvent.isDemo : null,
+  );
   const event = await Event.findOneAndUpdate(
     filter,
     { $setOnInsert: { ...eventData, isDemo: true } },

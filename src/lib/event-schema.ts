@@ -7,8 +7,11 @@ export const eventSchema = z
     sportId: id,
     title: z.string().trim().min(1),
     slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-    category: z.enum(["men", "women", "mixed"]),
+    category: z.enum(["M", "W", "open", "men", "women", "mixed"]),
     participation: z.enum(["solo", "team"]),
+    format: z
+      .enum(["team-roster", "team-boards", "team-rubbers", "individual-draw", "track-field"])
+      .optional(),
     teamMin: z.number().int().min(2).optional(),
     teamMax: z.number().int().min(2).optional(),
     minWomen: z.number().int().min(0).optional(),
@@ -43,9 +46,15 @@ export const eventSchema = z
       ctx.addIssue({ code: "custom", path: [path], message });
     if (
       event.participation === "team" &&
-      (event.teamMin === undefined || event.teamMax === undefined || event.teamMin > event.teamMax)
+      ((event.teamMin === undefined) !== (event.teamMax === undefined) ||
+        (event.teamMin !== undefined &&
+          event.teamMax !== undefined &&
+          event.teamMin > event.teamMax))
     )
-      issue("teamMin", "Team sizes must be at least two and minimum cannot exceed maximum.");
+      issue(
+        "teamMin",
+        "Provide both team sizes and ensure the minimum does not exceed the maximum.",
+      );
     if (
       event.participation === "solo" &&
       (event.teamMin !== undefined ||
@@ -57,7 +66,9 @@ export const eventSchema = z
       issue("participation", "Solo events cannot have team configuration.");
     if (
       event.minWomen !== undefined &&
-      (event.category !== "mixed" || event.teamMax === undefined || event.minWomen > event.teamMax)
+      (!["mixed", "open"].includes(event.category) ||
+        event.teamMax === undefined ||
+        event.minWomen > event.teamMax)
     )
       issue("minWomen", "Minimum women must fit a mixed team.");
     if (event.regCloseAt <= event.regOpenAt)
